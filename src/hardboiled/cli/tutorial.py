@@ -102,13 +102,13 @@ def cmd_check(args: argparse.Namespace) -> int:
         )
     # Siempre la placa por defecto: las lecciones están pensadas para ella.
     board = load_board_file(default_board_path())
-    options = BuildOptions(runtime=runtime_for(board, paths.cache_dir()), march=board.board.isa)
     try:
+        options = BuildOptions(runtime=runtime_for(board, paths.cache_dir()), march=board.board.isa)
         compiler = select_compiler(compiler_preference(args))
         built = build_cached([s.resolve() for s in sources], options, compiler)
     except BuildError as exc:
         raise CliError(f"tu programa no compila:\n{exc.output}") from exc
-    except ToolchainError as exc:
+    except (OSError, ToolchainError) as exc:
         raise CliError(str(exc)) from exc
     print(f"Lección {lesson.number}: {lesson.title} ({', '.join(s.name for s in sources)})\n")
     machine = load_machine(built.elf, board)

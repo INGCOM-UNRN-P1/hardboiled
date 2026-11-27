@@ -148,43 +148,42 @@ def is_elf(args: argparse.Namespace) -> bool:
     return False
 
 
-def build_program(args: argparse.Namespace) -> tuple[CachedBuild, str]:
-    """Compila los fuentes (con caché). Devuelve el resultado y el compilador usado."""
+def build_program(args: argparse.Namespace, *, report: bool = False) -> CachedBuild:
+    """Compila los fuentes con caché y conserva las dependencias para la recarga."""
     try:
         compiler = select_compiler(compiler_preference(args))
         result = build_cached([Path(p) for p in args.program], options_from(args), compiler)
     except BuildError as exc:
         raise CliError(f"{exc}\n{exc.output}") from exc
-    except ToolchainError as exc:
+    except (OSError, ToolchainError) as exc:
         raise CliError(str(exc)) from exc
-    return result, compiler.description
+    if report and result.diagnostics:
+        print(result.diagnostics, file=sys.stderr)
+    if report and not result.reused:
+        print(f"compilado con {compiler.description}", file=sys.stderr)
+    return result
 
 
 def resolve_program(args: argparse.Namespace) -> Path:
     """Devuelve el ELF a ejecutar, compilando los fuentes si hace falta."""
     if is_elf(args):
         return Path(args.program[0])
-    result, compiler = build_program(args)
-    if result.diagnostics:
-        print(result.diagnostics, file=sys.stderr)
-    if not result.reused:
-        print(f"compilado con {compiler}", file=sys.stderr)
-    return result.elf
+    return build_program(args, report=True).elf
 
 
-def program_watcher(args: argparse.Namespace, elf: Path) -> ProgramWatcher:
-    """Vigila el ELF, o los fuentes (y recompila con las mismas opciones)."""
-    if is_elf(args):
+def program_watcher(
+    args: argparse.Namespace, elf: Path, initial: CachedBuild | None
+) -> ProgramWatcher:
+    if initial is None:
         return ProgramWatcher.for_elf(elf)
 
-    def rebuild() -> Path:
+    def rebuild() -> CachedBuild:
         try:
-            return build_program(args)[0].elf
+            return build_program(args)
         except CliError as exc:
             raise WatchError(str(exc)) from exc
 
-    include_dirs = [Path(d) for d in args.include_dirs]
-    return ProgramWatcher.for_sources([Path(p) for p in args.program], include_dirs, rebuild)
+    return ProgramWatcher.for_sources(initial, rebuild)
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -220,7 +219,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         raise CliError("--trace requiere --headless")
     if args.profile and not args.headless:
         raise CliError("--profile requiere --headless (en la TUI, la tecla h muestra el perfil)")
-    elf = resolve_program(args)
+    initial = None if is_elf(args) else build_program(args, report=True)
+    elf = Path(args.program[0]) if initial is None else initial.elf
     machine = load_machine(elf, board)
     if args.switches is not None:
         switches = machine.switches()
@@ -260,7 +260,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if prefs.save_breakpoints and not args.no_save_breakpoints:
         # Junto a lo que escribió el alumno: el ELF o el primer fuente (no la caché).
         store = BreakpointStore.for_program(Path(args.program[0]))
-    watcher = None if args.no_watch else program_watcher(args, elf)
+    watcher = None if args.no_watch else program_watcher(args, elf, initial)
     runner = RunnerThread(
         machine, cmd_queue, evt_queue, stop_at_main, store, prefs.history, watcher
     )

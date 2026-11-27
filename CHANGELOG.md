@@ -27,6 +27,9 @@ versiones según [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- La caché de `run` y la recarga automática siguen los encabezados transitivos,
+  los cambios de prioridad en los `-I` y la versión del compilador. Las
+  compilaciones concurrentes publican el ELF completo de forma atómica.
 - Con una placa propia, el SDK generado en la caché no incluía los headers fijos del runtime.
 
 ## [1.1.0] - 2026-09-28

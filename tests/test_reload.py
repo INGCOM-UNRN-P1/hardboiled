@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from hardboiled.cli import build_parser
+from hardboiled.cli.run import build_program, program_watcher
 from hardboiled.core.events import (
     CmdContinue,
     CmdShutdown,
@@ -25,8 +27,7 @@ from hardboiled.core.events import (
 )
 from hardboiled.core.machine import Machine
 from hardboiled.core.runner import RunnerThread
-from hardboiled.toolchain import build, select_compiler
-from hardboiled.watch import ProgramWatcher, WatchError
+from hardboiled.watch import ProgramWatcher
 from tests.conftest import FIXTURES, line_of
 
 needs_zig = pytest.mark.skipif(
@@ -111,36 +112,31 @@ def test_recompiled_elf_is_reloaded_keeping_breakpoints(
 
 
 @needs_zig
-def test_changed_sources_are_rebuilt(tmp_path: Path, session: list[Session]) -> None:
+def test_changed_sources_are_rebuilt(
+    tmp_path: Path, session: list[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HARDBOILED_CACHE_DIR", str(tmp_path / "cache"))
     source = tmp_path / "basic.c"
-    shutil.copy(FIXTURES / "basic.c", source)
-    compiler = select_compiler("zig")
-
-    def rebuild() -> Path:
-        result = build([source], tmp_path / "basic.elf", compiler=compiler)
-        if result.diagnostics and "error" in result.diagnostics:
-            raise WatchError(result.diagnostics)
-        return result.output
-
-    def rebuild_or_fail() -> Path:
-        try:
-            return rebuild()
-        except Exception as exc:  # BuildError: como hace la CLI
-            raise WatchError(str(exc)) from exc
-
-    elf = rebuild()
-    s = Session(elf, ProgramWatcher.for_sources([source], [], rebuild_or_fail))
+    header = tmp_path / "inc" / "counter.h"
+    header.parent.mkdir()
+    header.write_text("#define COUNTER 3\n", encoding="utf-8")
+    text = (FIXTURES / "basic.c").read_text(encoding="utf-8")
+    text = '#include "inc/counter.h"\n' + text.replace("int counter = 3;", "int counter = COUNTER;")
+    source.write_text(text, encoding="utf-8")
+    args = build_parser().parse_args(["run", str(source), "--cc", "zig"])
+    initial = build_program(args)
+    s = Session(initial.elf, program_watcher(args, initial.elf, initial))
     session.append(s)
     s.wait(EvtCpuSuspended)
 
     # Un error de compilación se informa y se sigue con el programa anterior.
-    text = source.read_text(encoding="utf-8")
     source.write_text(text.replace("return x * x;", "return x * ;"), encoding="utf-8")
     bump(source)
     s.wait("no se recargó")
 
-    # Corregido y con otro valor: el programa nuevo devuelve otra cosa.
-    source.write_text(text.replace("int counter = 3;", "int counter = 4;"), encoding="utf-8")
+    # Se recupera el fuente y el cambio del encabezado llega al firmware nuevo.
+    header.write_text("#define COUNTER 4\n", encoding="utf-8")
+    source.write_text(text, encoding="utf-8")
     bump(source)
     s.wait("recompilando")
     s.wait("programa recargado")
@@ -149,6 +145,16 @@ def test_changed_sources_are_rebuilt(tmp_path: Path, session: list[Session]) -> 
     exited = s.wait(EvtProgramExited)
     assert isinstance(exited, EvtProgramExited)
     assert exited.exit_code == 1 + 4 + 9 + 16 + 120
+
+    # La siguiente edición toca sólo el encabezado en el subdirectorio.
+    header.write_text("#define COUNTER 5\n", encoding="utf-8")
+    bump(header)
+    s.wait("programa recargado")
+    s.wait(EvtCpuSuspended)
+    s.cmd.put(CmdContinue())
+    exited = s.wait(EvtProgramExited)
+    assert isinstance(exited, EvtProgramExited)
+    assert exited.exit_code == 1 + 4 + 9 + 16 + 25 + 120
 
 
 async def test_tui_survives_a_reload() -> None:

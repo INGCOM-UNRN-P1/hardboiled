@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -560,6 +561,21 @@ SECTIONS
 """
 
 
+def _publish_sdk_file(path: Path, text: str) -> None:
+    payload = text.encode("utf-8")
+    if path.is_file() and path.read_bytes() == payload:
+        return
+    with tempfile.TemporaryDirectory(prefix=".sdk-", dir=path.parent) as directory:
+        temporary = Path(directory) / path.name
+        temporary.write_bytes(payload)
+        try:
+            temporary.replace(path)
+        except PermissionError:
+            # En Windows otro proceso puede tener abierto el archivo recién publicado.
+            if not path.is_file() or path.read_bytes() != payload:
+                raise
+
+
 def runtime_for(board: BoardConfig, cache_root: Path) -> RuntimeFiles:
     """Runtime (include, linker script, crt0) para `board`.
 
@@ -576,13 +592,11 @@ def runtime_for(board: BoardConfig, cache_root: Path) -> RuntimeFiles:
     digest = hashlib.sha256((header + linker).encode()).hexdigest()[:16]
     directory = cache_root / "sdk" / digest
     (directory / "include").mkdir(parents=True, exist_ok=True)
-    (directory / "include" / "hardboiled.h").write_text(header, encoding="utf-8")
+    _publish_sdk_file(directory / "include" / "hardboiled.h", header)
     # Los headers que no dependen de la placa (hardboiled_test.h) van junto al generado:
     # con una placa propia el runtime empaquetado no está en el -I.
     for fijo in packaged.include_dir.glob("*.h"):
         if fijo.name != "hardboiled.h":
-            (directory / "include" / fijo.name).write_text(
-                fijo.read_text(encoding="utf-8"), encoding="utf-8"
-            )
-    (directory / "hardboiled.ld").write_text(linker, encoding="utf-8")
+            _publish_sdk_file(directory / "include" / fijo.name, fijo.read_text(encoding="utf-8"))
+    _publish_sdk_file(directory / "hardboiled.ld", linker)
     return RuntimeFiles(directory / "include", directory / "hardboiled.ld", packaged.crt0)

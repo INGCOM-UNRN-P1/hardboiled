@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from hardboiled import toolchain
+from hardboiled import buildcache, toolchain
 from hardboiled.cli import EXIT_USAGE, main
 from hardboiled.core.cpu import StopReason
 from hardboiled.core.machine import Machine
@@ -110,15 +112,25 @@ def test_run_compiles_sources_with_cache(
     capsysbinary: pytest.CaptureFixture[bytes],
 ) -> None:
     monkeypatch.setenv("HARDBOILED_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.chdir(tmp_path)
     source = tmp_path / "hola.c"
-    header = tmp_path / "valor.h"
+    helper = tmp_path / "valores.c"
+    include_dirs = [tmp_path / "preferido", tmp_path / "otro include"]
+    for directory in include_dirs:
+        (directory / "inc").mkdir(parents=True)
+    header = include_dirs[1] / "inc" / "valor #$.h"
     header.write_text("#define VALOR 5\n", encoding="utf-8")
+    helper.write_text(
+        '#include "inc/valor #$.h"\nint valor(void) { return VALOR; }\n', encoding="utf-8"
+    )
     source.write_text(
-        '#include "hardboiled.h"\n#include "valor.h"\n'
-        'int main(void) { uart_puts("hola"); return VALOR; }\n',
+        '#include "hardboiled.h"\nint valor(void);\n'
+        'int main(void) { uart_puts("hola"); return valor(); }\n',
         encoding="utf-8",
     )
-    args = ["run", str(source), "--headless", "--cc", "zig"]
+    args = ["run", str(source), str(helper), "--headless", "--cc", "zig"]
+    for directory in include_dirs:
+        args.extend(["-I", str(directory)])
     assert main(args) == 5
     first = capsysbinary.readouterr()
     assert first.out == b"hola" and b"compilado con" in first.err
@@ -130,7 +142,101 @@ def test_run_compiles_sources_with_cache(
         "#define VALOR 9\n", encoding="utf-8"
     )  # cambiar un encabezado invalida la caché
     assert main(args) == 9
-    assert len(list((tmp_path / "cache" / "builds").iterdir())) == 2
+    shadow = include_dirs[0] / "inc" / header.name
+    shadow.write_text("#define VALOR 7\n", encoding="utf-8")
+    assert main(args) == 7
+    shadow.unlink()
+    assert main(args) == 9
+    assert len(list((tmp_path / "cache" / "builds").glob("*/dependencies.json"))) == 3
+
+
+@needs_zig
+@pytest.mark.parametrize("suffix", [".s", ".S"])
+def test_assembly_include_invalidates_cache(
+    suffix: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HARDBOILED_CACHE_DIR", str(tmp_path / "cache"))
+    (tmp_path / "main.c").write_text(
+        "int value(void); int main(void) { return value(); }\n", encoding="utf-8"
+    )
+    assembly = tmp_path / f"value{suffix}"
+    include = '.include "inc/value.inc"\n'
+    if suffix == ".S":
+        include = '#define FILE "inc/value.inc"\n.include FILE\n'
+    assembly.write_text(".text\n.globl value\nvalue:\n" + include + "ret\n", encoding="utf-8")
+    (tmp_path / "inc").mkdir()
+    body = tmp_path / "inc" / "value.inc"
+    args = ["run", "main.c", assembly.name, "--headless", "--cc", "zig"]
+    for value in (5, 9):
+        body.write_text(f"li a0, {value}\n", encoding="utf-8")
+        assert main(args) == value
+
+
+@needs_zig
+def test_concurrent_cold_builds_publish_one_elf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HARDBOILED_CACHE_DIR", str(tmp_path / "cache"))
+    # También se genera el SDK de una placa propia en ambos procesos.
+    (tmp_path / "board.toml").write_text('[board]\nname = "prueba concurrente"\n', encoding="utf-8")
+    program = tmp_path / "main.c"
+    program.write_text('#include "hardboiled.h"\nint main(void) { return 9; }\n', encoding="utf-8")
+    command = [
+        sys.executable,
+        "-m",
+        "hardboiled.cli",
+        "run",
+        str(program),
+        "--headless",
+        "--cc",
+        "zig",
+    ]
+    with (
+        subprocess.Popen(
+            command, cwd=tmp_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        ) as first,
+        subprocess.Popen(
+            command, cwd=tmp_path, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        ) as second,
+    ):
+        for process in (first, second):
+            _, diagnostics = process.communicate(timeout=30)
+            assert process.returncode == 9, diagnostics.decode(errors="replace")
+    root = tmp_path / "cache" / "builds"
+    assert len(list(root.glob("*/dependencies.json"))) == 1
+    assert not list(root.glob(".build-*"))
+
+
+@needs_zig
+def test_cache_rebuilds_missing_manifest_and_prunes_by_last_use(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = tmp_path / "main.c"
+    source.write_text("int main(void) { return VALUE; }\n", encoding="utf-8")
+    root = tmp_path / "cache"
+    compiler = select_compiler("zig")
+    monkeypatch.setattr(buildcache, "KEEP_BUILDS", 2)
+
+    def compile_value(value: int) -> buildcache.CachedBuild:
+        return buildcache.build_cached(
+            [source], BuildOptions(defines=(f"VALUE={value}",)), compiler, root
+        )
+
+    first = compile_value(1)
+    marker = first.elf.with_name(buildcache.MANIFEST)
+    marker.unlink()
+    assert not compile_value(1).reused
+    second = compile_value(2)
+    os.utime(second.elf.with_name(buildcache.MANIFEST), (1, 1))
+    assert compile_value(1).reused
+    third = compile_value(3)
+    assert first.elf.is_file() and third.elf.is_file()
+    assert not second.elf.exists()
+
+    monkeypatch.setattr(buildcache, "compiler_version", lambda _compiler: "otra versión")
+    updated = compile_value(3)
+    assert not updated.reused and updated.elf != third.elf
 
 
 def test_run_rejects_mixed_inputs(capsys: pytest.CaptureFixture[str]) -> None:

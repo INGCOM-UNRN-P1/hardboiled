@@ -130,9 +130,10 @@ los avisos, las instrucciones y los ciclos.
 
 `run` acepta un ELF o fuentes `.c`/`.s` (con las mismas opciones de
 compilación que `build`). Los fuentes se compilan en la caché del usuario
-(`~/.cache/hardboiled/builds` en Linux, o `HARDBOILED_CACHE_DIR`) y sólo se
-recompilan si cambian ellos, los encabezados de sus directorios, las opciones
-o el compilador. Los mensajes del compilador van a stderr, así que en
+(`~/.cache/hardboiled/builds` en Linux, o `HARDBOILED_CACHE_DIR`). La caché
+se invalida si cambian los fuentes, los encabezados que encuentra el compilador
+(incluidos los transitivos), las opciones, el runtime o la versión del compilador.
+Los mensajes del compilador van a stderr, así que en
 `--headless` stdout contiene sólo la salida de la UART.
 
 ### Traza de ejecución
@@ -415,7 +416,8 @@ false` en `config.toml`.
 
 **Recarga automática**: mientras la TUI está abierta, si el programa se
 recompila, se vuelve a cargar solo. Con `run main.c`, alcanza con guardar un
-fuente o un encabezado del proyecto: se recompila con las mismas opciones.
+fuente o un encabezado del que depende el programa: se recompila con las mismas
+opciones.
 Con `run main.elf`, se recarga al cambiar el ELF (por ejemplo, tras un `make`
 en otra terminal). Breakpoints, condiciones y watchpoints de globales se
 reubican por archivo:línea, y los switches quedan como estaban. Si la

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -165,13 +166,7 @@ def parse_march(march: str) -> str:
     return f"rv32i{ordered}"
 
 
-def compile_command(
-    compiler: Compiler,
-    sources: Sequence[Path | str],
-    output: Path | str,
-    options: BuildOptions | None = None,
-) -> list[str]:
-    options = options or BuildOptions()
+def _compile_flags(compiler: Compiler, options: BuildOptions) -> list[str]:
     march = parse_march(options.march)
     runtime = options.runtime
     command = list(compiler.command)
@@ -202,11 +197,85 @@ def compile_command(
     command += [f"-I{directory}" for directory in options.include_dirs]
     command += [f"-I{runtime.include_dir}", f"-T{runtime.linker_script}"]
     command += list(options.extra_flags)
+    return command
+
+
+def compile_command(
+    compiler: Compiler,
+    sources: Sequence[Path | str],
+    output: Path | str,
+    options: BuildOptions | None = None,
+) -> list[str]:
+    options = options or BuildOptions()
+    command = _compile_flags(compiler, options)
+    runtime = options.runtime
     command += [str(runtime.crt0), *(str(source) for source in sources)]
     command += ["-o", str(output)]
     if compiler.kind == "gcc":
         command.append("-lgcc")  # multiplicación/división por software en RV32I
     return command
+
+
+def _invoke(command: Sequence[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            command,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            check=False,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except OSError as exc:
+        raise ToolchainError(f"no se pudo ejecutar {command[0]}: {exc}") from exc
+
+
+def compiler_version(compiler: Compiler) -> str:
+    command = compiler.command
+    if compiler.kind == "zig" and command[-1] == "cc":
+        result = _invoke([*command[:-1], "version"])
+    else:
+        result = _invoke([*command, "--version"])
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+_MAKE_WORD = re.compile(r"(?:\\[ \t#\\]|\S)+")
+_MAKE_ESCAPE = re.compile(r"\\([ \t#\\])|(\$)\$")
+
+
+def preprocessor_dependencies(
+    source: Path, options: BuildOptions, compiler: Compiler
+) -> set[Path] | None:
+    """Lee las dependencias de una unidad en el formato Make de GCC y Clang."""
+    # Los .s sin preprocesador no producen una regla con -M.
+    if source.suffix == ".s":
+        return {source}
+    command = [
+        *_compile_flags(compiler, options),
+        "-M",
+        "-MF",
+        "-",
+        "-MT",
+        "hardboiled",
+        str(source),
+    ]
+    result = _invoke(command)
+    target, _, prerequisites = result.stdout.partition(":")
+    if result.returncode != 0 or target.strip() != "hardboiled":
+        return None
+    words = _MAKE_WORD.findall(prerequisites.replace("\\\n", " "))
+    paths = {
+        Path(_MAKE_ESCAPE.sub(lambda match: match[1] or match[2], word)).absolute()
+        for word in words
+    }
+    return paths if source in paths else None
+
+
+def preprocessed_assembly(source: Path, options: BuildOptions, compiler: Compiler) -> str | None:
+    command = [*_compile_flags(compiler, options), "-E", "-P", "-o", "-", str(source)]
+    result = _invoke(command)
+    return result.stdout if result.returncode == 0 else None
 
 
 def default_output(sources: Sequence[Path | str]) -> Path:
@@ -230,18 +299,7 @@ def build(
     compiler = compiler or select_compiler()
     target = Path(output) if output is not None else default_output(sources)
     command = compile_command(compiler, sources, target, options)
-    try:
-        completed = subprocess.run(
-            command,
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            check=False,
-            encoding="utf-8",
-            errors="replace",
-        )
-    except OSError as exc:
-        raise ToolchainError(f"no se pudo ejecutar {command[0]}: {exc}") from exc
+    completed = _invoke(command, cwd)
     diagnostics = (completed.stdout + completed.stderr).strip()
     if completed.returncode != 0:
         raise BuildError(f"la compilación falló ({compiler.description})", diagnostics, command)

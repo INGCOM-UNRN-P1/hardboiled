@@ -445,6 +445,8 @@ class RunnerThread(threading.Thread):
             except WatchError as exc:
                 self._emit(EvtMessage(_("no se recargó: {error}", error=exc)))
                 return
+            if self.watcher.builds and path == str(self.machine.image.path):
+                return  # cambió un directorio, pero se siguen usando las mismas dependencias
         old = self.machine
         try:
             new = Machine.from_elf(path, old.board)
