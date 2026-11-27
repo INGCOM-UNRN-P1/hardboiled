@@ -7,14 +7,28 @@ se cumple.
 
 from __future__ import annotations
 
+import importlib.util
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 
 from hardboiled.config import BoardConfig, BoardInfo
 from hardboiled.core.cpu import StopInfo, StopReason
+from hardboiled.core.events import Event, EvtHardwareUpdated
 from hardboiled.core.machine import Machine
+from hardboiled.hardware import LedBar, SevenSegment, SwitchBank
+from hardboiled.toolchain import select_compiler
 from tests.conftest import FIXTURES, line_of
+from tests.fastmode_workload import (
+    ISAS,
+    UART_WAKE_CYCLE,
+    Isa,
+    at_wfi,
+    build_workload,
+    run_mode,
+    schedule_inputs,
+)
 
 
 @dataclass(frozen=True)
@@ -114,3 +128,65 @@ def test_quota_and_uninitialized_reads_in_fast_mode() -> None:
     stop = machine.debugger.continue_()
     assert stop.reason is StopReason.BREAK and "sin inicializar" in stop.message
     assert machine.debugger.location().line == line_of("traps.c", "uninit")  # type: ignore[union-attr]
+
+
+@pytest.fixture(scope="module", params=ISAS)
+def scripted_elf(
+    request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
+) -> tuple[Path, Isa]:
+    if importlib.util.find_spec("ziglang") is None:
+        pytest.skip("requiere el extra [zig]")
+    isa: Isa = request.param
+    return build_workload(tmp_path_factory.mktemp(isa), isa, select_compiler("zig")), isa
+
+
+def run_scripted_case(
+    elf: Path, isa: Isa, offset: int | None, *, stepping: bool
+) -> tuple[Outcome, dict[str, dict[str, int]], dict[int, int]]:
+    machine, timer = at_wfi(elf, isa, per_instruction=stepping)
+    expiry = timer.next_deadline()
+    assert expiry is not None
+    player = schedule_inputs(machine, timer, offset)
+    delivery: list[int] = []
+
+    def observe(event: Event) -> None:
+        if isinstance(event, EvtHardwareUpdated) and event.device_name == "switches":
+            delivery.append(machine.cpu.clock.cycles)
+
+    machine.set_event_sink(observe)
+    stop = run_mode(machine, per_instruction=stepping)
+    assert stop.reason is StopReason.EXITED and stop.pc == machine.image.symbol_address("_exit")
+    assert stop.exit_code == (0 if offset is None else 1)
+    result = outcome(machine, stop)
+    assert result.uart == b"listo\nXfin\n"
+    assert player.pending == 0
+    if offset is None:
+        assert delivery == [UART_WAKE_CYCLE]
+        assert timer.expirations == 0
+        assert result.instructions < 2000 and result.cycles >= UART_WAKE_CYCLE
+    else:
+        requested = expiry + offset
+        # Un ciclo después del vencimiento el modo rápido ya está en el vector.
+        # Atiende el estímulo al finalizar sus dos instrucciones (li y j).
+        service_cycle = expiry + 2 if offset == 1 and not stepping else requested
+        assert delivery == [service_cycle] and player.applied[0].cycle == service_cycle
+        assert timer.expirations == 3
+    mmio = {
+        device.name: {"value": device.read(0)}
+        if isinstance(device, LedBar | SevenSegment | SwitchBank)
+        else device.inspect()
+        for device in machine.bus.devices
+    }
+    return result, mmio, machine.cpu.execution_counts()
+
+
+@pytest.mark.parametrize("offset", [-1, 0, 1, None], ids=["antes", "junto", "despues", "wfi-uart"])
+def test_scripted_irq_modes_agree(scripted_elf: tuple[Path, Isa], offset: int | None) -> None:
+    elf, isa = scripted_elf
+    block, block_mmio, block_profile = run_scripted_case(elf, isa, offset, stepping=False)
+    step, step_mmio, step_profile = run_scripted_case(elf, isa, offset, stepping=True)
+    assert block == step
+    assert block_mmio == step_mmio
+    assert block_mmio["leds"]["value"] == (5 if offset is None else 0x15)
+    if offset is None:
+        assert block_profile == step_profile

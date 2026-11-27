@@ -270,8 +270,8 @@ class Cpu:
         # de instrucciones por bloque (con la extensión C no alcanza con bytes / 4).
         self._fast_points: frozenset[int] = frozenset()
         self._sp_checks: frozenset[int] = frozenset()
-        self._insn_addresses: list[int] | None = None
-        self._block_counts: dict[tuple[int, int], int] = {}
+        self._compressed_widths: dict[int, int] | None = None
+        self._block_addresses: dict[tuple[int, int], tuple[int, ...]] = {}
         self._hooks: list[int] = []
         self._hook_key: tuple[object, ...] | None = None
         self._stepping = True
@@ -494,7 +494,7 @@ class Cpu:
         divisions: dict[int, tuple[int, str, bool]] = {}
         sp_checks: set[int] = set()
         frame_functions: set[int] = set()  # funciones que arman s0 = sp + n (frame pointer)
-        addresses: list[int] = []
+        widths: dict[int, int] | None = {} if "c" in image.extensions else None
         functions = sorted(
             (s.address, s.address + s.size)
             for s in image.symbols.values()
@@ -509,7 +509,8 @@ class Cpu:
             return None
 
         for address, size, word in image.instructions():
-            addresses.append(address)
+            if widths is not None:
+                widths[address] = size
             if word == INSN_MRET:
                 special[address] = _Halt.MRET
             elif word == INSN_WFI:
@@ -554,8 +555,8 @@ class Cpu:
             )
         }
         self._sp_checks = frozenset(sp_checks)
-        self._insn_addresses = addresses if "c" in image.extensions else None
-        self._block_counts = {}
+        self._compressed_widths = widths
+        self._block_addresses.clear()
         if self.div_by_zero != "off":
             for name, operation in SOFTWARE_DIVISION.items():
                 entry = image.symbol_address(name)
@@ -920,17 +921,14 @@ class Cpu:
 
     def _count(self, address: int, length: int) -> int:
         """Instrucciones en [address, address + length)."""
-        addresses = self._insn_addresses
-        if addresses is None:
+        if self._compressed_widths is None:
             return length >> 2
-        return bisect_left(addresses, address + length) - bisect_left(addresses, address)
+        return len(self._addresses_in(address, address + length))
 
     def _last_in_block(self) -> int:
         end = self._block_pc + self._block_size
-        addresses = self._insn_addresses
-        if addresses is None:
-            return end - 4
-        return addresses[max(bisect_left(addresses, end) - 1, 0)]
+        addresses = self._addresses_in(self._block_pc, end)
+        return addresses[-1] if addresses else self._block_pc
 
     def _on_mmio_access(
         self, uc: Uc, access: int, address: int, size: int, value: int, _data: Any
@@ -973,11 +971,22 @@ class Cpu:
             key = (pc, end)
             self._unexecuted[key] = self._unexecuted.get(key, 0) + 1
 
-    def _addresses_in(self, start: int, end: int) -> range | list[int]:
-        addresses = self._insn_addresses
-        if addresses is None:
+    def _addresses_in(self, start: int, end: int) -> range | tuple[int, ...]:
+        widths = self._compressed_widths
+        if widths is None:
             return range(start, end, 4)
-        return addresses[bisect_left(addresses, start) : bisect_left(addresses, end)]
+        key = (start, end)
+        cached = self._block_addresses.get(key)
+        if cached is None:
+            # El índice tiene candidatos cada dos bytes. Desde el PC real del
+            # bloque hay que saltar la segunda mitad de las instrucciones de 32 bits.
+            addresses = []
+            pc = start
+            while pc < end:
+                addresses.append(pc)
+                pc += widths.get(pc, 2)
+            cached = self._block_addresses[key] = tuple(addresses)
+        return cached
 
     def execution_counts(self) -> dict[int, int]:
         """Cuántas veces se ejecutó cada instrucción desde el último Reset."""
@@ -1013,9 +1022,7 @@ class Cpu:
                 self._halt_counted(uc, _Halt.PAUSE)
                 return
         key = (address, size)
-        count = self._block_counts.get(key)
-        if count is None:
-            count = self._block_counts[key] = self._count(address, size)
+        count = self._count(address, size)
         blocks = self._block_hits
         blocks[key] = blocks.get(key, 0) + 1
         self.instructions += count

@@ -27,6 +27,8 @@ versiones según [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- El modo rápido cuenta los inicios de instrucción reales en bloques RV32IC y
+  RV32IMC. Los ciclos y el perfil ya no incluyen mitades de instrucciones.
 - El panel web conserva las teclas sostenidas al reiniciar la placa, recargar el
   firmware o retroceder. Cerrar una pestaña libera sus contactos.
 - Cyberdeck libera la IRQ al retirarse la última conexión que la solicitó. La
