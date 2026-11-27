@@ -309,6 +309,8 @@ class HardboiledApp(App[None]):
     # --------------------------------------------------------------- eventos
 
     def _drain_events(self) -> None:
+        if not self.is_running:
+            return  # Textual desmonta los widgets antes de detener los temporizadores.
         uart = bytearray()
         for _event in range(MAX_EVENTS_PER_FRAME):
             try:

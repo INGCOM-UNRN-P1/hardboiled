@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import inspect
+import queue
 import re
 from pathlib import Path
 
@@ -17,6 +18,9 @@ from textual.app import App
 from textual.scroll_view import ScrollView
 from textual.widget import Widget
 from textual.widgets import OptionList, Static, Tree
+
+from hardboiled.core.events import Command, Event, EvtCpuRunning
+from hardboiled.ui.tui import HardboiledApp
 
 SRC = Path(__file__).parents[1] / "src" / "hardboiled" / "ui"
 ASSIGNED = re.compile(r"self\.(_[A-Za-z]\w*)\s*(?::[^=]*)?=")
@@ -64,3 +68,13 @@ def test_no_base_styled_text_followed_by_appends(path: str) -> None:
     """
     source = (SRC / path).read_text(encoding="utf-8")
     assert not BASE_STYLE.search(source), f"{path} usa Text(..., style=) como estilo base"
+
+
+async def test_tui_ignores_pending_events_after_shutdown() -> None:
+    events: queue.Queue[Event] = queue.Queue()
+    app = HardboiledApp(queue.Queue[Command](), events)
+    async with app.run_test():
+        assert app.is_running
+    events.put(EvtCpuRunning())
+    app._drain_events()
+    assert isinstance(events.get_nowait(), EvtCpuRunning)
