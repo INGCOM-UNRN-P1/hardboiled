@@ -16,13 +16,47 @@ from websockets.exceptions import InvalidStatus
 from websockets.typing import Origin
 
 from hardboiled.config import load_board
-from hardboiled.core.events import CmdShutdown, Command, Event
+from hardboiled.core.events import (
+    CmdKeyEvent,
+    CmdReload,
+    CmdReset,
+    CmdShutdown,
+    CmdStepBack,
+    CmdStepInstruction,
+    Command,
+    Event,
+)
 from hardboiled.core.machine import Machine
 from hardboiled.core.runner import RunnerThread
 from hardboiled.web import WebBridge
 from tests.conftest import FIXTURES
 
 ROOT = FIXTURES.parent.parent
+
+
+def test_runner_keeps_live_keys_through_reset_reload_and_step_back() -> None:
+    elf = FIXTURES / "basic.elf"
+    machine = Machine.from_elf(elf, load_board(ROOT / "docs/examples/panel_web.toml"))
+    runner = RunnerThread(machine, queue.Queue[Command](), queue.Queue[Event](), stop_at_main=False)
+
+    def read_columns() -> int:
+        keypad = runner.machine.external("keypad")
+        assert keypad is not None
+        keypad.write(0, 1 << 1, 255)
+        return keypad.read(4)
+
+    runner._dispatch(CmdKeyEvent("keypad", 1, 1, True))
+    assert read_columns() == 1 << 1
+    runner._dispatch(CmdReset())
+    assert read_columns() == 1 << 1
+    runner._dispatch(CmdReload(str(elf)))
+    assert read_columns() == 1 << 1
+    runner._dispatch(CmdStepInstruction())
+    runner._dispatch(CmdKeyEvent("keypad", 1, 1, False))
+    runner._dispatch(CmdStepBack())
+    assert read_columns() == 0
+    runner._dispatch(CmdKeyEvent("keypad", 1, 1, True))
+    assert read_columns() == 1 << 1
 
 
 @pytest.fixture

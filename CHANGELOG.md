@@ -27,6 +27,8 @@ versiones según [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- El panel web conserva las teclas sostenidas al reiniciar la placa, recargar el
+  firmware o retroceder. Cerrar una pestaña libera sus contactos.
 - La TUI abre sesiones con archivos de breakpoints dañados, avisa si descarta
   entradas y conserva las válidas. El guardado reemplaza el archivo de forma
   atómica.

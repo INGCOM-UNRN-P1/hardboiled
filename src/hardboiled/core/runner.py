@@ -78,6 +78,7 @@ from hardboiled.core.profile import build_profile
 from hardboiled.core.session import BreakpointStore, apply_points, capture_points
 from hardboiled.core.unwind import Frame
 from hardboiled.hardware import ButtonBank, ExternalPeripheral, LedBar, SwitchBank
+from hardboiled.hardware.panel import KeypadModel
 from hardboiled.i18n import _
 from hardboiled.watch import ProgramWatcher, WatchError
 
@@ -107,6 +108,7 @@ class RunnerThread(threading.Thread):
         self.stop_at_main = stop_at_main
         self._deferred: deque[Command] = deque()
         self._known_watches: set[str] = set()
+        self._web_keys: dict[str, set[tuple[int, int]]] = {}
         self._run_started = self._last_progress = time.monotonic()
         self._run_start_count = 0
         # Instantáneas previas a cada comando de ejecución, para el paso atrás.
@@ -220,6 +222,7 @@ class RunnerThread(threading.Thread):
             case CmdReset():
                 self._history.clear()
                 self.machine.reset()
+                self._sync_web_keys()
                 self._emit(EvtMessage(_("placa reiniciada")))
                 self._boot()
             case CmdReload(elf_path=path):
@@ -305,6 +308,11 @@ class RunnerThread(threading.Thread):
                     external = self.machine.external(device)
                     if external is not None:
                         external.key(row, col, pressed)
+                        keys = self._web_keys.setdefault(device, set())
+                        if pressed:
+                            keys.add((row, col))
+                        else:
+                            keys.discard((row, col))
                     return
                 case CmdSetAdcInputs(device=device, millivolts=values):
                     adc = self.machine.adc(device)
@@ -331,6 +339,17 @@ class RunnerThread(threading.Thread):
             self._emit(EvtMessage(str(exc)))
             return
         self._emit_breakpoints()
+
+    def _sync_web_keys(self) -> None:
+        """Los contactos del panel siguen a las pestañas durante reset, recarga y paso atrás."""
+        for device, held in self._web_keys.items():
+            external = self.machine.external(device)
+            if external is None or not isinstance(external.model, KeypadModel):
+                continue
+            for row, col in external.model.pressed - held:
+                external.key(row, col, False)
+            for row, col in held - external.model.pressed:
+                external.key(row, col, True)
 
     def _emit_breakpoints(self, *, persist: bool = True) -> None:
         debugger = self.machine.debugger
@@ -456,6 +475,7 @@ class RunnerThread(threading.Thread):
             new_switches.set_value(switches.value)  # las entradas quedan como estaban
         old.cpu.poll = None
         self._attach(new)
+        self._sync_web_keys()
         self._history.clear()
         failed = apply_points(new.debugger, points)
         self._announce()
@@ -480,6 +500,7 @@ class RunnerThread(threading.Thread):
             self._emit(EvtMessage(_("no hay pasos anteriores para deshacer")))
             return
         self.machine.restore(self._history.pop())
+        self._sync_web_keys()
         for dev in self.machine.peripherals:
             if isinstance(dev, LedBar | SwitchBank):
                 self._emit(EvtHardwareUpdated(dev.name, 0, dev.value))

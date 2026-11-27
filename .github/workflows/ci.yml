@@ -51,7 +51,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked --group browser
       - run: uv run --group browser playwright install --with-deps chromium
-      - name: SPA, teclado, LCD, RGB, foco, recarga y pantalla móvil
+      - name: SPA, firmware, reinicio, recarga y pantalla móvil
         env:
           HARDBOILED_BROWSER: "1"
           HARDBOILED_SCREENSHOT: panel_desktop.png

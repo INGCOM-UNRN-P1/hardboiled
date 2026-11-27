@@ -93,6 +93,10 @@ La conexión es `ws://127.0.0.1:8768/ws`, JSON por mensaje:
 
 El navegador envía entradas por la cola del runner. Un `CmdWebState` obtiene una
 copia completa en ese mismo hilo; la red nunca lee ni escribe la CPU en paralelo.
+Una tecla sigue presionada mientras alguna pestaña la sostenga. El runner
+conserva ese contacto al reiniciar la placa, recargar el firmware o retroceder
+en el historial. Al cerrar o recargar una pestaña se liberan sus teclas, salvo si
+otra pestaña todavía las sostiene.
 Las escrituras de firmware se procesan inmediatamente por el modelo. La SPA
 recibe snapshots, en lugar de reproducir un log de cada `WRITE`: así conserva
 los efectos intermedios y recupera todo el estado después de una desconexión sin
@@ -112,7 +116,9 @@ HARDBOILED_BROWSER=1 uv run --group browser python -m pytest tests/test_web_brow
 ```
 
 El CI tiene un job Linux con Chromium y el firmware real: pulsación y liberación,
-lectura MMIO, texto LCD, PWM, pérdida de foco, recarga y ancho móvil de 375 px.
+lectura MMIO, texto LCD, PWM, pérdida de foco y ancho móvil de 375 px. También
+verifica el reinicio, la recarga de firmware y la recarga de la pestaña con una
+tecla sostenida.
 Las pruebas de protocolo también cubren origen, Host, recursos estáticos, mensajes
 inválidos, múltiples pestañas y liberación al desconectarse. Los archivos HTML,
 CSS y JS se verifican dentro del wheel.

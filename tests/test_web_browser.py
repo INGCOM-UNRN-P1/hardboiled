@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import os
 import queue
+import time
 from pathlib import Path
 
 import pytest
 
 from hardboiled.cli import main
 from hardboiled.config import load_board
-from hardboiled.core.events import CmdContinue, CmdShutdown, Command, Event, EvtCpuSuspended
+from hardboiled.core.events import (
+    CmdContinue,
+    CmdReload,
+    CmdReset,
+    CmdShutdown,
+    Command,
+    Event,
+    EvtCpuSuspended,
+    EvtMessage,
+)
 from hardboiled.core.machine import Machine
 from hardboiled.core.runner import RunnerThread
 from hardboiled.web import WebBridge
@@ -48,6 +58,21 @@ def test_browser_firmware_lcd_rgb_and_keypad(
     commands: queue.Queue[Command] = queue.Queue()
     events: queue.Queue[Event] = queue.Queue()
     runner = RunnerThread(machine, commands, events)
+
+    def wait_for_restart(text: str) -> None:
+        deadline = time.monotonic() + 10
+        restarting = False
+        while (remaining := deadline - time.monotonic()) > 0:
+            try:
+                event = events.get(timeout=remaining)
+            except queue.Empty:
+                break
+            if isinstance(event, EvtMessage) and text in event.text:
+                restarting = True
+            if restarting and isinstance(event, EvtCpuSuspended):
+                return
+        pytest.fail(f"no se completó el reinicio: {text}")
+
     runner.start()
     try:
         while not isinstance(events.get(timeout=5), EvtCpuSuspended):
@@ -84,8 +109,31 @@ def test_browser_firmware_lcd_rgb_and_keypad(
             page.get_by_role("slider").focus()
             page.keyboard.up("5")
             expect(button).to_have_attribute("aria-pressed", "false")
+            button.focus()
+            page.keyboard.down("5")
+            expect(page.locator(".lcd-readable")).to_contain_text("Tecla: 5")
+            restarts: list[tuple[Command, str]] = [
+                (CmdReset(), "placa reiniciada"),
+                (CmdReload(str(elf)), "programa recargado"),
+            ]
+            for command, message in restarts:
+                commands.put(command)
+                wait_for_restart(message)
+                expect(page.locator(".lcd-readable")).to_have_text("LCD apagado")
+                expect(button).to_have_attribute("aria-pressed", "true")
+                commands.put(CmdContinue())
+                expect(page.locator(".lcd-readable")).to_contain_text("Tecla: 5")
+            page.keyboard.up("5")
+            expect(page.locator(".lcd-readable")).to_contain_text("Tecla: -")
+            page.keyboard.down("5")
+            expect(button).to_have_attribute("aria-pressed", "true")
             page.reload()
-            expect(page.locator(".lcd-readable")).to_contain_text("Hola hardboiled")
+            expect(page.locator(".lcd-readable")).to_contain_text("Tecla: -")
+            page.keyboard.up("5")
+            page.keyboard.down("5")
+            expect(page.locator(".lcd-readable")).to_contain_text("Tecla: 5")
+            page.keyboard.up("5")
+            expect(page.locator(".lcd-readable")).to_contain_text("Tecla: -")
             expect(page.locator(".percent").nth(2)).to_have_text("75.0 %")
             if destination := os.environ.get("HARDBOILED_SCREENSHOT"):
                 page.screenshot(path=destination, full_page=True)
