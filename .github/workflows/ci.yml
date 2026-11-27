@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - name: Construir, instalar con uv tool y ejecutar doctor, un ejemplo y un proyecto
+      - name: Instalar el wheel y probar proyecto nuevo, ejemplos y panel web
         run: uv run --no-project --python 3.12 python scripts/smoke_install.py
 
   calidad:

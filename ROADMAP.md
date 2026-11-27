@@ -33,11 +33,9 @@ La prioridad es que el alumno pueda confiar en el binario que está ejecutando y
 
 ### 4. Unificar la documentación de uso y validar la instalación de la entrega
 
-**Detectado por inspección.** Hay dos copias casi idénticas del manual. La especificación web conserva el puerto `8767` en el diseño inicial y registra `8768` en el contrato implementado. La especificación de periféricos externos figura como implementada y muestra `size` y `channel`, mientras que la configuración usa `external_size` y el repositorio ofrece guiones y puentes específicos para web y móvil. [Manual principal](MANUAL.md) · [Copia en docs](docs/manual_de_uso.md) · [Especificación web](specs/02_aplicacion_web.md) · [Especificación de periféricos](specs/01_protocolo_perifericos_externos.md) · [Esquema de placa](src/hardboiled/config.py).
+**Implementado el 27 de noviembre de 2026.** `MANUAL.md` es la referencia de uso. El índice de la ubicación anterior conserva los enlaces a las secciones. Las especificaciones describen los contratos vigentes del panel y Cyberdeck y marcan el IPC genérico como propuesta. [Manual](MANUAL.md) · [Índice anterior](docs/manual_de_uso.md) · [Panel](specs/02_aplicacion_web.md) · [Cyberdeck](specs/03_aplicacion_android.md) · [IPC genérico](specs/01_protocolo_perifericos_externos.md).
 
-- Tomar `MANUAL.md` como referencia de uso, actualizar las guías con los contratos vigentes y marcar el transporte IPC genérico como propuesta. Conservar los enlaces existentes a ambas ubicaciones del manual.
-- Declarar `websockets` como dependencia directa, dado que los dos puentes lo importan directamente y hoy llega a través de `cast-tools-common`. Ampliar el smoke test para instalar el artefacto fuera del repositorio y verificar que sirve el panel web con sus recursos empaquetados.
-- **Cierre:** los ejemplos documentados validan su placa, compilan y se ejecutan en CI. El wheel de la entrega pasa el smoke test de instalación, proyecto nuevo y panel web. [Metadatos](pyproject.toml) · [Smoke test](scripts/smoke_install.py) · [Workflow de release](.github/workflows/release.yml).
+- `websockets` es una dependencia directa. El smoke test valida y compila los ejemplos de las dos guías, ejecuta el firmware de Cyberdeck con una cuota de instrucciones y verifica que el panel instalado sirve sus tres recursos y publica el saludo del LCD por WebSocket. Release prueba el mismo wheel que sube como artefacto. La prueba completa de instalación pasó en Linux. [Metadatos](pyproject.toml) · [Smoke test](scripts/smoke_install.py) · [Workflow de release](.github/workflows/release.yml).
 
 ## P2 · Proteger la equivalencia del emulador antes de ampliarlo
 
@@ -59,7 +57,7 @@ El modo rápido ya se compara con el modo por instrucción para varios ELF, tram
 | Documentación e instalación | Incorporar el comportamiento acordado y verificar el artefacto en CI | 1–2 días |
 | Equivalencia del emulador | Completar antes de tocar los modos de ejecución | 2–4 días |
 
-El siguiente punto de implementación es unificar la documentación y validar la instalación. La prueba de Cyberdeck en el aula sigue pendiente de un teléfono autorizado. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
+El siguiente punto de implementación es extender las pruebas diferenciales del emulador. La prueba de Cyberdeck en el aula sigue pendiente de un teléfono autorizado. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
 
 ## Verificación de esta revisión
 

@@ -23,10 +23,10 @@ jobs:
             "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
           test "v${version}" = "${GITHUB_REF_NAME}" || {
             echo "el tag ${GITHUB_REF_NAME} no coincide con la versión ${version}"; exit 1; }
-      - name: Instalación como uv tool
-        run: uv run --no-project --python 3.12 python scripts/smoke_install.py
       - name: Construir sdist y wheel
         run: uv build --out-dir dist
+      - name: Probar el wheel de la entrega como uv tool
+        run: uv run --no-project --python 3.12 python scripts/smoke_install.py dist/*.whl
       - uses: actions/upload-artifact@v7
         with:
           name: dist
