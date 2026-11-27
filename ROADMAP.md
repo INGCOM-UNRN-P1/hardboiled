@@ -41,11 +41,9 @@ La prioridad es que el alumno pueda confiar en el binario que está ejecutando y
 
 ### 5. Extender las pruebas diferenciales de ejecución
 
-El modo rápido ya se compara con el modo por instrucción para varios ELF, trampas y breakpoints. La suite diferencial es el punto de partida para cubrir los límites donde se cruzan los bloques de ejecución, los estímulos y las interrupciones. [CPU](src/hardboiled/core/cpu.py) · [Pruebas diferenciales](tests/test_fastmode.py) · [Guiones por ciclo](src/hardboiled/script.py).
+**Implementado el 27 de noviembre de 2026.** La suite de CI compara RV32I y RV32IC en ambos modos con guiones alrededor del vencimiento del timer y un despertar por UART desde `wfi`. Las pruebas verifican la salida UART, el estado MMIO, la parada y los contadores. También fijan el desfase de un ciclo al servir un estímulo dentro del primer bloque del vector de IRQ. [Pruebas diferenciales](tests/test_fastmode.py).
 
-- Añadir casos acotados con instrucciones comprimidas, entradas por guion cerca de un vencimiento del timer y despertar de `wfi`. Comparar salida UART, estado MMIO, motivo y dirección de parada, y los ciclos donde el contrato exige igualdad.
-- Medir el rendimiento headless y la latencia de pausa sobre esos casos antes de extraer responsabilidades de `Cpu` o modificar sus hooks. Registrar versión de Unicorn y compilador para poder repetir la medición.
-- **Cierre:** las comparaciones corren en CI y cualquier diferencia temporal se explica con un caso de prueba. Los cambios de rendimiento se pueden contrastar con una línea base reproducible.
+- La medición previa encontró que el modo rápido contaba medias palabras de instrucciones de 32 bits como instrucciones adicionales en RV32IC. El conteo ahora sigue los anchos desde el PC real de cada bloque. La línea base registra rendimiento headless y latencia de pausa junto con las versiones del compilador y de Unicorn. [CPU](src/hardboiled/core/cpu.py) · [Línea base](docs/rendimiento.md).
 
 ## Secuencia propuesta
 
@@ -57,7 +55,7 @@ El modo rápido ya se compara con el modo por instrucción para varios ELF, tram
 | Documentación e instalación | Incorporar el comportamiento acordado y verificar el artefacto en CI | 1–2 días |
 | Equivalencia del emulador | Completar antes de tocar los modos de ejecución | 2–4 días |
 
-El siguiente punto de implementación es extender las pruebas diferenciales del emulador. La prueba de Cyberdeck en el aula sigue pendiente de un teléfono autorizado. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
+La prueba de Cyberdeck en el aula sigue pendiente de un teléfono autorizado. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
 
 ## Verificación de esta revisión
 
