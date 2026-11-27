@@ -18,11 +18,9 @@ La prioridad es que el alumno pueda confiar en el binario que está ejecutando y
 
 ### 2. Recuperar sesiones con archivos de breakpoints dañados
 
-**Confirmado.** `BreakpointStore.load()` lanza `AttributeError` si el archivo contiene `[]`. El lector da por hecho que la raíz es un objeto y la prueba existente cubre JSON con sintaxis inválida. La escritura actual modifica el archivo directamente. [Persistencia](src/hardboiled/core/session.py) · [Inicio del runner](src/hardboiled/core/runner.py) · [Pruebas de sesión](tests/test_session.py).
+**Implementado el 27 de noviembre de 2026.** La TUI avisa si el archivo está dañado o tiene una versión desconocida. En archivos de versión 1 con entradas mezcladas, restaura las válidas y avisa cuántas descartó. El guardado usa un temporal en el mismo directorio y conserva el archivo anterior ante un fallo de reemplazo o una versión desconocida. [Persistencia](src/hardboiled/core/session.py) · [Inicio del runner](src/hardboiled/core/runner.py).
 
-- Validar la estructura, la versión y los campos según el tipo de punto. Preservar la lectura de archivos válidos de versión 1 y emitir un aviso de sesión si se descartan datos.
-- Escribir mediante un temporal en el mismo directorio y reemplazar el archivo al completar el guardado. Mantener la apertura de ejemplos en directorios de sólo lectura.
-- **Cierre:** una sesión arranca con JSON truncado, una raíz de tipo incorrecto o una versión desconocida. Los puntos válidos de versión 1 conservan condiciones, conteo y rutas relativas, incluso al mover el proyecto.
+- Las pruebas cubren el inicio con JSON truncado, raíces de tipo incorrecto y versiones desconocidas, además de la restauración de puntos de versión 1 con condiciones, conteos y rutas relativas tras mover el proyecto. [Pruebas de sesión](tests/test_session.py).
 
 ## P1 · Preparar las prácticas y la próxima entrega
 
@@ -62,7 +60,7 @@ El modo rápido ya se compara con el modo por instrucción para varios ELF, tram
 | Documentación e instalación | Incorporar el comportamiento acordado y verificar el artefacto en CI | 1–2 días |
 | Equivalencia del emulador | Completar antes de tocar los modos de ejecución | 2–4 días |
 
-El siguiente pendiente es recuperar sesiones con archivos de breakpoints dañados. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
+El siguiente pendiente es probar la recuperación del panel web y de Cyberdeck. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
 
 ## Verificación de esta revisión
 

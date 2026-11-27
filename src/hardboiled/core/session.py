@@ -10,11 +10,15 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass
+import stat
+import tempfile
+from collections.abc import Callable
+from contextlib import suppress
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any
 
 from hardboiled.core.debugger import Debugger, DebuggerError
+from hardboiled.i18n import _
 
 STORE_DIR = ".hardboiled"
 VERSION = 1
@@ -29,6 +33,34 @@ class SavedPoint:
     expression: str | None = None
     condition: str | None = None
     hit_count: int | None = None
+
+
+def _decode_point(entry: object) -> SavedPoint | None:
+    if not isinstance(entry, dict):
+        return None
+    match entry.get("kind"):
+        case "line":
+            file, line = entry.get("file"), entry.get("line")
+            condition, hits = entry.get("condition"), entry.get("hit_count")
+            if (
+                isinstance(file, str)
+                and file
+                and "\0" not in file
+                and type(line) is int
+                and line > 0
+                and (condition is None or isinstance(condition, str))
+                and (hits is None or (type(hits) is int and hits > 0))
+            ):
+                return SavedPoint("line", file=file, line=line, condition=condition, hit_count=hits)
+        case "address":
+            address = entry.get("address")
+            if type(address) is int and 0 <= address <= 0xFFFF_FFFF:
+                return SavedPoint("address", address=address)
+        case "watch":
+            expression = entry.get("expression")
+            if isinstance(expression, str) and expression.strip():
+                return SavedPoint("watch", expression=expression)
+    return None
 
 
 def capture_points(debugger: Debugger) -> list[SavedPoint]:
@@ -65,15 +97,15 @@ def apply_points(debugger: Debugger, points: list[SavedPoint]) -> list[str]:
                 if point.condition or point.hit_count:
                     debugger.set_condition(point.line, point.file, point.condition, point.hit_count)
                 else:
-                    _, line, _ = debugger.resolve_line(point.line, point.file)
-                    if (point.file, line) not in debugger.line_breakpoints:
-                        debugger.toggle_line_breakpoint(point.line, point.file)
+                    file, line, _address = debugger.resolve_line(point.line, point.file)
+                    if (file, line) not in debugger.line_breakpoints:
+                        debugger.toggle_line_breakpoint(line, file)
             elif point.kind == "address" and point.address is not None:
                 if point.address not in debugger.address_breakpoints:
                     debugger.toggle_address_breakpoint(point.address)
             elif point.kind == "watch" and point.expression:
                 debugger.add_watchpoint(point.expression)
-        except DebuggerError:
+        except (DebuggerError, ValueError, OverflowError, RecursionError):
             where = point.expression or f"{Path(point.file or '?').name}:{point.line}"
             failed.append(where)
     return failed
@@ -94,24 +126,57 @@ class BreakpointStore:
 
     # ------------------------------------------------------------- lectura
 
-    def load(self) -> list[SavedPoint]:
-        if not self.path.is_file():
-            return []
+    def _read(self) -> object:
+        if not stat.S_ISREG(self.path.stat().st_mode):
+            raise OSError(self.path)
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def load(self, *, warn: Callable[[str], None] | None = None) -> list[SavedPoint]:
         try:
-            data: dict[str, Any] = json.loads(self.path.read_text(encoding="utf-8"))
-            points = [SavedPoint(**entry) for entry in data.get("points", [])]
-        except (OSError, ValueError, TypeError):
-            return []  # un archivo dañado no debe impedir depurar
-        return [self._absolute(point) for point in points]
+            data = self._read()
+        except FileNotFoundError:
+            return []
+        except OSError:
+            if warn is not None:
+                warn(_("no se pudo leer el archivo de breakpoints {file}", file=self.path.name))
+            return []
+        except (ValueError, RecursionError):
+            data = None
+
+        version = data.get("version") if isinstance(data, dict) else None
+        if type(version) is int and version != VERSION:
+            if warn is not None:
+                warn(_("versión de breakpoints no compatible ({version})", version=version))
+            return []
+        records = data.get("points") if isinstance(data, dict) else None
+        if type(version) is not int or not isinstance(records, list):
+            if warn is not None:
+                warn(_("se ignoró el archivo de breakpoints dañado {file}", file=self.path.name))
+            return []
+
+        points = []
+        for record in records:
+            point = _decode_point(record)
+            if point is not None:
+                try:
+                    points.append(self._absolute(point))
+                except (OSError, ValueError, RuntimeError):
+                    continue  # ruta inválida o ciclo de enlaces simbólicos
+        discarded = len(records) - len(points)
+        if discarded and warn is not None:
+            warn(_("entradas de breakpoint inválidas descartadas: {count}", count=discarded))
+        return points
 
     def _absolute(self, point: SavedPoint) -> SavedPoint:
         if point.file is None or os.path.isabs(point.file):
             return point
-        return SavedPoint(**{**asdict(point), "file": str((self.base / point.file).resolve())})
+        return replace(point, file=str((self.base / point.file).resolve()))
 
-    def restore(self, debugger: Debugger) -> list[str]:
+    def restore(
+        self, debugger: Debugger, *, warn: Callable[[str], None] | None = None
+    ) -> list[str]:
         """Aplica lo guardado; devuelve descripciones de lo que ya no se pudo ubicar."""
-        return apply_points(debugger, self.load())
+        return apply_points(debugger, self.load(warn=warn))
 
     # ----------------------------------------------------------- escritura
 
@@ -123,16 +188,35 @@ class BreakpointStore:
 
     def save(self, debugger: Debugger) -> None:
         points = [
-            SavedPoint(**{**asdict(point), "file": self._relative(point.file)})
-            if point.file is not None
-            else point
+            replace(point, file=self._relative(point.file)) if point.file is not None else point
             for point in capture_points(debugger)
         ]
-        if not points and not self.path.exists():
-            return
+        temporary: Path | None = None
         try:
+            try:
+                current = self._read()
+            except FileNotFoundError:
+                if not points:
+                    return
+            except (ValueError, RecursionError):
+                pass  # una nueva edición puede reemplazar un archivo dañado
+            else:
+                version = current.get("version") if isinstance(current, dict) else None
+                if type(version) is int and version != VERSION:
+                    return  # preserva los datos de una versión no compatible
+
             self.path.parent.mkdir(parents=True, exist_ok=True)
             payload = {"version": VERSION, "points": [asdict(p) for p in points]}
-            self.path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=self.path.parent, delete=False
+            ) as stream:
+                temporary = Path(stream.name)
+                json.dump(payload, stream, indent=2)
+                stream.write("\n")
+            temporary.replace(self.path)
         except OSError:
             pass  # directorio de sólo lectura (p. ej. un ejemplo instalado): se ignora
+        finally:
+            if temporary is not None:
+                with suppress(OSError):
+                    temporary.unlink(missing_ok=True)

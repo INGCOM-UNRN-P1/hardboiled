@@ -27,6 +27,9 @@ versiones según [SemVer](https://semver.org/lang/es/).
 
 ### Corregido
 
+- La TUI abre sesiones con archivos de breakpoints dañados, avisa si descarta
+  entradas y conserva las válidas. El guardado reemplaza el archivo de forma
+  atómica.
 - La caché de `run` y la recarga automática siguen los encabezados transitivos,
   los cambios de prioridad en los `-I` y la versión del compilador. Las
   compilaciones concurrentes publican el ELF completo de forma atómica.

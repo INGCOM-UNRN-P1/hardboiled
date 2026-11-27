@@ -46,13 +46,14 @@ def test_condition_and_hit_count_combined(make_machine: MachineFactory) -> None:
     assert debugger.evaluate("n") == "2"  # n=3 fue la primera pasada verdadera
 
 
-def test_invalid_condition(make_machine: MachineFactory) -> None:
+@pytest.mark.parametrize("expression", ["no_existe > 0", "08"])
+def test_invalid_condition(make_machine: MachineFactory, expression: str) -> None:
     machine, _ = make_machine("basic")
     debugger = machine.debugger
     with pytest.raises(DebuggerError, match="condición inválida"):
         debugger.set_condition(line_of("basic.c", "sum_call"), "basic.c", "i @@ 3")
     # Una condición que falla al evaluarse detiene y lo informa.
-    debugger.set_condition(line_of("basic.c", "sum_call"), "basic.c", "no_existe > 0")
+    debugger.set_condition(line_of("basic.c", "sum_call"), "basic.c", expression)
     stop = debugger.continue_()
     assert "no se pudo evaluar la condición" in stop.message
 

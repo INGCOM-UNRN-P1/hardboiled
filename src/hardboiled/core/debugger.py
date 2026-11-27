@@ -165,7 +165,7 @@ class Debugger:
             try:
                 if not self.evaluator().integer(condition.expression):
                     return False
-            except ExpressionError as exc:
+            except (ExpressionError, ValueError, OverflowError, RecursionError) as exc:
                 self._breakpoint_note = _("no se pudo evaluar la condición: {error}", error=exc)
                 return True
         condition.hits += 1

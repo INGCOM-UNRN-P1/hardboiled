@@ -167,18 +167,14 @@ class RunnerThread(threading.Thread):
     def _restore_breakpoints(self) -> None:
         if self.store is None:
             return
-        failed = self.store.restore(self.machine.debugger)
+        debugger = self.machine.debugger
+        failed = self.store.restore(debugger, warn=lambda text: self._emit(EvtMessage(text)))
         if failed:
             self._emit(
-                EvtMessage(
-                    _(
-                        "no se pudieron restaurar: {points} (código cambiado)",
-                        points=", ".join(failed),
-                    )
-                )
+                EvtMessage(_("no se pudieron restaurar: {points}", points=", ".join(failed)))
             )
-        if self.machine.debugger.line_breakpoints or self.machine.debugger.watchpoints:
-            self._emit_breakpoints()
+        if debugger.line_breakpoints or debugger.address_breakpoints or debugger.watchpoints:
+            self._emit_breakpoints(persist=False)
 
     def _boot(self) -> None:
         for dev in self.machine.peripherals:
@@ -336,14 +332,14 @@ class RunnerThread(threading.Thread):
             return
         self._emit_breakpoints()
 
-    def _emit_breakpoints(self) -> None:
+    def _emit_breakpoints(self, *, persist: bool = True) -> None:
         debugger = self.machine.debugger
         watches = tuple(
             WatchInfo(w.expression, w.address, w.ctype.size, w.ctype.name)
             for w in debugger.watchpoints
         )
         self._known_watches = {w.expression for w in watches}
-        if self.store is not None:
+        if persist and self.store is not None:
             self.store.save(debugger)
         by_address = {address: key for key, address in debugger.line_breakpoint_addresses.items()}
         conditions = tuple(

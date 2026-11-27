@@ -248,8 +248,14 @@ MESSAGES: dict[str, str] = {
     "programa recargado ({count} puntos conservados){note}": (
         "program reloaded ({count} points kept){note}"
     ),
-    "no se pudieron restaurar: {points} (código cambiado)": (
-        "could not be restored: {points} (the code changed)"
+    "no se pudieron restaurar: {points}": "could not be restored: {points}",
+    "no se pudo leer el archivo de breakpoints {file}": "could not read breakpoint file {file}",
+    "versión de breakpoints no compatible ({version})": (
+        "unsupported breakpoint file version ({version})"
+    ),
+    "se ignoró el archivo de breakpoints dañado {file}": "ignored damaged breakpoint file {file}",
+    "entradas de breakpoint inválidas descartadas: {count}": (
+        "invalid breakpoint entries discarded: {count}"
     ),
     "inicio de main()": "start of main()",
     "no hay pasos anteriores para deshacer": "there are no previous steps to undo",
