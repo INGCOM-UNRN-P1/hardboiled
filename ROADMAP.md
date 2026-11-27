@@ -26,11 +26,10 @@ La prioridad es que el alumno pueda confiar en el binario que está ejecutando y
 
 ### 3. Probar la recuperación del panel web y de Cyberdeck
 
-**Detectado por inspección.** Al resetear o recargar el firmware, el modelo de teclado se reinicia pero el puente conserva las teclas que recuerda por conexión. En Cyberdeck, cualquier sesión autenticada baja la IRQ al desconectarse, aunque otra sesión la esté usando. Las pruebas deben fijar qué comportamiento espera una práctica ante ambos casos. [Panel web](src/hardboiled/web.py) · [Modelo de periférico](src/hardboiled/hardware/external.py) · [Puente móvil](src/hardboiled/remote.py) · [Recarga del runner](src/hardboiled/core/runner.py).
+**Implementado y verificado con pruebas automatizadas el 27 de noviembre de 2026.** El teclado conserva una pulsación durante reinicio, recarga de firmware o paso atrás mientras alguna pestaña la sostenga. Cyberdeck admite varias conexiones autenticadas y baja la IRQ cuando se retira la última solicitud activa. [Panel web](docs/panel_web.md) · [Cyberdeck](docs/cyberdeck.md).
 
-- Definir qué pasa con una tecla sostenida en un reset o una recarga y sincronizar el estado del puente con el runner. Para Cyberdeck, decidir si la práctica admite un controlador activo o varios, y hacer que la liberación de la IRQ respete esa decisión.
-- Verificar el flujo con navegador y firmware en CI. Probar también en una red de aula con un teléfono Cyberdeck y registrar las versiones probadas.
-- **Cierre:** después de cerrar una pestaña, recargar con una tecla sostenida o perder Wi-Fi, las entradas vuelven al estado definido y una nueva interacción llega al firmware. La prueba de dos clientes verifica la política elegida.
+- El escenario de Chromium con firmware real cubre reinicio, recarga y liberación tras recargar la pestaña. La prueba WebSocket de Cyberdeck cubre dos clientes, pérdida de conexión por timeout y reconexión. La corrida local usó Playwright 1.64.1 con Chrome for Testing 156.0.8078.4, WebSockets 17.4 y Unicorn 2.1.4. [Prueba de navegador](tests/test_web_browser.py) · [Prueba de Cyberdeck](tests/test_remote.py) · [CI](.github/workflows/ci.yml).
+- **Pendiente de verificación física:** emparejar Cyberdeck en una red de aula, interrumpir y restablecer el Wi-Fi, comprobar que el firmware vuelve a recibir entradas y registrar las versiones de Android y de la app. Los teléfonos detectados por ADB requieren autorización en el dispositivo.
 
 ### 4. Unificar la documentación de uso y validar la instalación de la entrega
 
@@ -60,7 +59,7 @@ El modo rápido ya se compara con el modo por instrucción para varios ELF, tram
 | Documentación e instalación | Incorporar el comportamiento acordado y verificar el artefacto en CI | 1–2 días |
 | Equivalencia del emulador | Completar antes de tocar los modos de ejecución | 2–4 días |
 
-El siguiente pendiente es probar la recuperación del panel web y de Cyberdeck. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
+El siguiente punto de implementación es unificar la documentación y validar la instalación. La prueba de Cyberdeck en el aula sigue pendiente de un teléfono autorizado. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
 
 ## Verificación de esta revisión
 

@@ -28,6 +28,8 @@ from websockets.exceptions import ConnectionClosed
 from hardboiled.core.events import CmdExternalIrq, CmdPressButton, CmdSetAdcInputs, Command
 from hardboiled.core.machine import Machine
 
+MAX_PENDING_COMMANDS = 256
+
 
 def envelope(action: str, payload: dict[str, Any], kind: str = "event") -> str:
     return json.dumps(
@@ -59,6 +61,7 @@ class RemoteBridge:
         self.buttons = buttons.width_bits if buttons is not None else 0
         external = machine.external()
         self.irq_device = external.name if external and external.irq_line is not None else None
+        self._irq_sources: set[ServerConnection | None] = set()
         self.commands = commands
         self.host, self.port = host, port
         self.advertise_host = advertise_host or get_local_ip()
@@ -173,7 +176,22 @@ class RemoteBridge:
             )
         return {"service": "hardboiled", "capabilities": capabilities}
 
-    def command(self, action: str, payload: dict[str, Any]) -> None:
+    def _set_irq(self, source: ServerConnection | None, asserted: bool) -> None:
+        if self.irq_device is None:
+            return
+        was_asserted = bool(self._irq_sources)
+        if asserted:
+            if not was_asserted and self.commands.qsize() >= MAX_PENDING_COMMANDS:
+                raise ValueError("el motor está ocupado")
+            self._irq_sources.add(source)
+        else:
+            self._irq_sources.discard(source)
+        if was_asserted != bool(self._irq_sources):
+            self.commands.put_nowait(CmdExternalIrq(self.irq_device, asserted))
+
+    def command(
+        self, action: str, payload: dict[str, Any], *, source: ServerConnection | None = None
+    ) -> None:
         command: Command
         if action == "ADC_SAMPLE":
             values = payload.get("millivolts")
@@ -193,10 +211,11 @@ class RemoteBridge:
         elif action in ("IRQ_RAISE", "IRQ_LOWER") and self.irq_device:
             if payload.get("device") != self.irq_device:
                 raise ValueError("periférico IRQ inválido")
-            command = CmdExternalIrq(self.irq_device, action == "IRQ_RAISE")
+            self._set_irq(source, action == "IRQ_RAISE")
+            return
         else:
             raise ValueError("acción no disponible")
-        if self.commands.qsize() >= 256:
+        if self.commands.qsize() >= MAX_PENDING_COMMANDS:
             raise ValueError("el motor está ocupado")
         self.commands.put_nowait(command)
 
@@ -245,12 +264,11 @@ class RemoteBridge:
                     elif action == "GET_CAPABILITIES":
                         await ws.send(envelope("CAPABILITIES_LIST", self.capabilities()))
                     else:
-                        self.command(str(action), payload)
+                        self.command(str(action), payload, source=ws)
                 except (ValueError, TypeError, KeyError):
                     await ws.send(envelope("INVALID_COMMAND", {}, "error"))
         except ConnectionClosed:
             pass
         finally:
-            if authenticated and self.irq_device:
-                # Evita una IRQ pegada cuando el teléfono pierde Wi-Fi.
-                self.commands.put_nowait(CmdExternalIrq(self.irq_device, False))
+            if authenticated:
+                self._set_irq(ws, False)

@@ -29,6 +29,8 @@ versiones según [SemVer](https://semver.org/lang/es/).
 
 - El panel web conserva las teclas sostenidas al reiniciar la placa, recargar el
   firmware o retroceder. Cerrar una pestaña libera sus contactos.
+- Cyberdeck libera la IRQ al retirarse la última conexión que la solicitó. La
+  liberación se encola incluso cuando el motor está ocupado.
 - La TUI abre sesiones con archivos de breakpoints dañados, avisa si descarta
   entradas y conserva las válidas. El guardado reemplaza el archivo de forma
   atómica.

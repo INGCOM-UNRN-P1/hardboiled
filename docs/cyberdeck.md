@@ -36,8 +36,11 @@ La conexión manual y mDNS funcionan sin ese componente.
 - Sólo se muestran botones si la placa tiene pulsadores. El motor genera la
   pulsación y su liberación; el teléfono confirma con un pulso háptico de 15 ms.
 - Si el primer periférico externo tiene IRQ, una sacudida >2,5g genera un pulso
-  de 100 ms, con una espera de un segundo entre sacudidas. Al desconectarse,
-  el puente baja esa línea.
+  de 100 ms, con una espera de un segundo entre sacudidas. El puente admite
+  varias conexiones autenticadas. Cada conexión retira su solicitud con
+  `IRQ_LOWER` o al desconectarse. La última solicitud activa que se retira baja
+  la línea. Si se corta Wi-Fi sin cierre de TCP, se libera al detectar la pérdida
+  de la conexión mediante los pings de WebSocket.
 - En una pérdida de red, la app detiene sensores y reintenta a 1/2/4/8/16/30 s,
   reutilizando un token efímero. Al salir de la app se apagan sensores y conexión.
   Al volver se requiere emparejar otra vez; las entradas conservan la última muestra.
@@ -56,7 +59,8 @@ frecuencias), botones e IRQ disponibles. Acciones:
 `BUTTON_PRESS` recibe `pin`; `IRQ_RAISE`/`IRQ_LOWER` reciben `device`.
 Los comandos inválidos responden `INVALID_COMMAND` y no alteran el motor.
 Se limita el tamaño a 4096 bytes, la cola pendiente a 256 y el emparejamiento a
-15 segundos. Se rechazan orígenes web. Cinco PIN erróneos por IP bloquean un minuto.
+15 segundos. Las liberaciones de IRQ se encolan aunque se alcance ese límite.
+Se rechazan orígenes web. Cinco PIN erróneos por IP bloquean un minuto.
 PIN, comparación constante, tokens de ocho horas, QR y publicación mDNS reutilizan
 `cast-tools-common` en su revisión fijada en el lockfile.
 

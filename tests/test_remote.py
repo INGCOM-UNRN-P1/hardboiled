@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from websockets.asyncio.client import connect
-from websockets.asyncio.server import serve
+from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 from websockets.typing import Origin
 
@@ -127,6 +127,69 @@ def test_queue_backpressure_and_irq(bridge: RemoteBridge) -> None:
         bridge.command("ADC_SAMPLE", {"device": "adc0", "millivolts": [0, 0, 0]})
     with pytest.raises(ValueError, match="ocupado"):
         bridge.command("ADC_SAMPLE", {"device": "adc0", "millivolts": [0, 0, 0]})
+    bridge.command("IRQ_LOWER", {"device": "impact"})
+    for _ in range(256):
+        assert isinstance(bridge.commands.get_nowait(), CmdSetAdcInputs)
+    assert bridge.commands.get_nowait() == CmdExternalIrq("impact", False)
+
+
+async def test_irq_ownership_survives_connection_loss(bridge: RemoteBridge) -> None:
+    disconnected: asyncio.Queue[None] = asyncio.Queue()
+
+    async def handle(ws: ServerConnection) -> None:
+        try:
+            await bridge.handle(ws)
+        finally:
+            disconnected.put_nowait(None)
+
+    async def sync(ws: Any) -> None:
+        await ws.send(message("GET_CAPABILITIES"))
+        assert (await receive(ws))["action"] == "CAPABILITIES_LIST"
+
+    async with serve(
+        handle, "127.0.0.1", 0, ping_interval=0.5, ping_timeout=0.5, close_timeout=0.5
+    ) as server:
+        url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}/ws"
+        async with connect(url) as first, connect(url) as second:
+            await first.send(message("PAIR_REQUEST", pin=bridge.pin))
+            assert (await receive(first))["action"] == "PAIRING_SUCCESS"
+            await second.send(message("PAIR_REQUEST", pin=bridge.pin))
+            paired = await receive(second)
+            token = paired["payload"]["token"]
+            assert paired["action"] == "PAIRING_SUCCESS"
+
+            await first.send(message("IRQ_RAISE", device="impact"))
+            await sync(first)
+            assert bridge.commands.get_nowait() == CmdExternalIrq("impact", True)
+            await second.send(message("IRQ_LOWER", device="impact"))
+            await sync(second)
+            assert bridge.commands.empty()
+
+            await second.send(message("IRQ_RAISE", device="impact"))
+            await sync(second)
+            first.transport.abort()
+            await asyncio.wait_for(disconnected.get(), 2)
+            assert bridge.commands.empty()
+            # Sin tráfico ni cierre TCP, la segunda conexión se retira por timeout de ping.
+            second.transport.pause_reading()
+            try:
+                await asyncio.wait_for(disconnected.get(), 5)
+            finally:
+                second.transport.resume_reading()
+            assert bridge.commands.get_nowait() == CmdExternalIrq("impact", False)
+            assert bridge.commands.empty()
+
+        async with connect(url) as again:
+            await again.send(message("PAIR_REQUEST", token=token))
+            assert (await receive(again))["action"] == "PAIRING_SUCCESS"
+            await again.send(message("IRQ_RAISE", device="impact"))
+            await sync(again)
+            assert bridge.commands.get_nowait() == CmdExternalIrq("impact", True)
+            await again.send(message("IRQ_LOWER", device="impact"))
+            await sync(again)
+            assert bridge.commands.get_nowait() == CmdExternalIrq("impact", False)
+        await asyncio.wait_for(disconnected.get(), 2)
+        assert bridge.commands.empty()
 
 
 def test_requires_adc_and_cli_options() -> None:
