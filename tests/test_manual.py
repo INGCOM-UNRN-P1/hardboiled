@@ -1,4 +1,4 @@
-"""El MANUAL (y su copia en docs/) no se aparta de la placa, del SDK ni de la CLI.
+"""El MANUAL no se aparta de la placa, del SDK ni de la CLI.
 
 El manual anterior describía un mapa MMIO, un board.toml, funciones del SDK, opciones y un
 formato de suites que no existían (N-HARDBOILED-05): estos tests lo comparan con lo que genera
@@ -112,8 +112,17 @@ def test_los_comandos_y_opciones_citados_existen() -> None:
                 assert palabra[:2] in opciones, comando  # -O1: opción corta con el valor pegado
 
 
-def test_el_board_toml_del_manual_es_valido(tmp_path: Path) -> None:
-    (bloque,) = [b for b in _bloques(MANUAL, "toml") if "[board]" in b]
+@pytest.mark.parametrize(
+    ("doc", "seccion"),
+    [
+        ("MANUAL.md", "[board]"),
+        ("docs/panel_web.md", "[[peripherals]]"),
+        ("specs/01_protocolo_perifericos_externos.md", "[[peripherals]]"),
+    ],
+)
+def test_el_board_toml_documentado_es_valido(tmp_path: Path, doc: str, seccion: str) -> None:
+    texto = (ROOT / doc).read_text(encoding="utf-8")
+    (bloque,) = [b for b in _bloques(texto, "toml") if seccion in b]
     (tmp_path / "board.toml").write_text(bloque, encoding="utf-8")
     load_board(tmp_path / "board.toml")
 
@@ -132,6 +141,14 @@ def test_el_ejemplo_del_manual_compila_y_termina(
     assert "Iniciando..." in capsys.readouterr().out
 
 
-def test_la_copia_de_docs_es_el_manual() -> None:
-    copia = (ROOT / "docs" / "manual_de_uso.md").read_text(encoding="utf-8")
-    assert copia == MANUAL.replace("](README.md)", "](../README.md)")
+def test_el_indice_anterior_enlaza_las_secciones_del_manual() -> None:
+    indice = (ROOT / "docs" / "manual_de_uso.md").read_text(encoding="utf-8")
+    assert "](../MANUAL.md)" in indice
+    secciones = re.sub(r"^```[^\n]*\n.*?^```", "", MANUAL, flags=re.M | re.S)
+    anclas = {
+        re.sub(r"[^\w\- ]", "", titulo.lower()).replace(" ", "-")
+        for titulo in re.findall(r"^#{2,4} (.+)", secciones, re.M)
+    }
+    refs = re.findall(r'<a name="([^"]+)"></a>.*\]\(\.\./MANUAL\.md#([^)]+)\)', indice)
+    assert {ancla for ancla, _ in refs} == anclas
+    assert all(ancla == destino for ancla, destino in refs)

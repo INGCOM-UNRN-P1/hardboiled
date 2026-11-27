@@ -15,19 +15,19 @@ La aplicación web de periféricos de `hardboiled` ofrece un panel interactivo v
 1. Renderizado interactivo de componentes que desbordan o enriquecen la interfaz TUI de terminal:
    - **Teclado matricial 4×4:** Keypad clickeable táctil/mouse con barrido de filas y lectura de columnas (QoL #1220).
    - **Display LCD alfanumérico 16×2:** Controlador tipo HD44780 con matriz de puntos 5×8, visualización del contraste, cursor parpadeante y memoria CGRAM/DDRAM (QoL #1227).
-   - **LED RGB con PWM multicanal:** Visualización del ciclo de trabajo (*duty cycle*) de 0 a 100% y síntesis de color en tiempo real con canal alfa e integración visual (QoL #1223).
-2. **Cero instalación para el estudiante:** Servido directamente por `hardboiled` en modo servidor local (`hardboiled run --web` o comando auxiliar).
+   - **LED RGB con PWM multicanal:** Visualización del ciclo de trabajo (*duty cycle*) de 0 a 100% y síntesis de color en tiempo real (QoL #1223).
+2. **Panel incluido en la herramienta:** Servido directamente por `hardboiled run --web`.
 3. **Conexión local confiable:** Basado en `cast-tools-common` sin necesidad de ingresar PIN para conexiones locales (`127.0.0.1` / `localhost`).
 
 ```
 ┌────────────────────────────────────────────────────────┐
 │                   Navegador Web Local                  │
 │  - Single Page Application (HTML5 / Vanilla JS / CSS3) │
-│  - Render reactivo Canvas / SVG / DOM                  │
+│  - Renderizado en el DOM                              │
 │  - WebSocket Client                                    │
 └───────────────────────────▲────────────────────────────┘
-                            │ ws://127.0.0.1:8767/ws
-                            │ JSON Messages (Protocolo Externo)
+                            │ ws://127.0.0.1:8768/ws
+                            │ JSON (HELLO, STATE, KEY_EVENT)
 ┌───────────────────────────▼────────────────────────────┐
 │                  hardboiled (Emulador)                 │
 │  - Servidor HTTP embebido (estáticos SPA)              │
@@ -45,7 +45,7 @@ El panel web organiza los componentes en tarjetas desacopladas (*cards*) con est
 ### 2.1. Panel del Teclado Matricial 4×4
 - **Disposición:** Matriz 4 filas × 4 columnas con teclas `[1, 2, 3, A]`, `[4, 5, 6, B]`, `[7, 8, 9, C]`, `[*, 0, #, D]`.
 - **Interacción:** Click con el mouse o mapeo directo al teclado físico de la computadora (teclado numérico `NumPad` y teclas `A-D`).
-- **Estado de barrido:** Indicadores luminosos laterales que muestran qué fila está actualmente energizada en nivel bajo/alto por el firmware del microcontrolador y qué columnas cierran circuito.
+- **Estado de barrido:** Indicadores que muestran las filas activas en alto y las columnas que cierran circuito.
 
 ### 2.2. Panel del Display LCD 16×2 (HD44780)
 - **Aspecto visual:** Pantalla retroiluminada color verde clásico / azul con matriz de dos filas de 16 caracteres.
@@ -55,7 +55,7 @@ El panel web organiza los componentes en tarjetas desacopladas (*cards*) con est
   - Modo de entrada (`Entry Mode Set`: incremento/decremento).
   - Encendido/apagado de display, cursor y parpadeo (*Blink*).
   - Desplazamiento de texto (*Shift*).
-- **Inspección de diagnóstico:** Panel lateral colapsable con el contenido hexadecimal de la memoria DDRAM (direcciones 0x00–0x0F y 0x40–0x4F) y CGRAM (caracteres personalizados).
+- **Inspección de diagnóstico:** Panel colapsable con las dos filas completas de DDRAM (0x00–0x27 y 0x40–0x67) y la CGRAM de los caracteres personalizados.
 
 ### 2.3. Panel de Salida PWM y LED RGB
 - **Visualizador de Canales:** Barras gráficas de nivel porcentual (0% a 100%) para los canales Rojo (R), Verde (G) y Azul (B).
@@ -66,16 +66,16 @@ El panel web organiza los componentes en tarjetas desacopladas (*cards*) con est
 
 ## 3. Protocolo de Comunicación Web y Flujo de Mensajes
 
-La aplicación web se conecta a través del protocolo estandarizado en `01_protocolo_perifericos_externos.md`, transportado sobre WebSocket en formato JSON:
+El panel intercambia un objeto JSON por mensaje WebSocket.
 
 ### 3.1. Handshake de Conexión
-1. La SPA web abre `ws://127.0.0.1:8767/ws`.
-2. El emulador verifica que el origen provenga de loopback (`conexion_local_confiable`).
+1. La SPA web abre `ws://127.0.0.1:8768/ws` con el puerto configurado por `--web-port`.
+2. El emulador valida la conexión de loopback, el encabezado `Host` y el `Origin` del propio panel.
 3. El emulador transmite el mensaje de bienvenida con el catálogo de periféricos externos activos:
    ```json
    {
      "type": "HELLO",
-     "board": "lab-rv32-basics",
+     "board": "lab-panel-web",
      "peripherals": [
        {"name": "keypad", "type": "keypad_4x4", "offset": 80, "size": 16},
        {"name": "lcd", "type": "lcd_hd44780", "offset": 96, "size": 16},
@@ -90,14 +90,13 @@ La aplicación web se conecta a través del protocolo estandarizado en `01_proto
   ```json
   {"cmd": "KEY_EVENT", "device": "keypad", "row": 1, "col": 1, "pressed": true}
   ```
-  El emulador computa el cambio sobre el registro sombra de columnas y dispara la IRQ si el firmware tiene habilitada la interrupción por cambio de pines.
+  El runner aplica el contacto al modelo. Una columna activa solicita la IRQ si la placa tiene `irq_line` y el firmware habilita el bit 0 de CTRL. Para soltar una tecla se envía `pressed: false`.
 
-- **Escritura del firmware en el LCD:**
-  El microcontrolador escribe un carácter `'H'` (0x48) en el registro de datos:
+- **Estado del panel.** Cada modelo procesa sus escrituras MMIO en el runner. El servidor envía `STATE` hasta 30 veces por segundo. El ejemplo muestra una placa con un teclado.
   ```json
-  {"type": "WRITE", "device": "lcd", "reg": 4, "val": 72, "mask": 255, "cycle": 145020}
+  {"type": "STATE", "cycle": 145020, "clock_hz": 1000000, "devices": {"keypad": {"rows": 2, "columns": 2, "pressed": [[1, 1]]}}}
   ```
-  La SPA procesa la instrucción, actualiza el cursor y redibuja la matriz visual en el Canvas HTML5.
+- **Evento inválido:** El servidor devuelve `ERROR` con un mensaje y mantiene el estado del modelo.
 
 ---
 
@@ -114,13 +113,10 @@ firmware reproducible. `hardboiled run --web` sirve la SPA en **8768** por defec
 para coexistir con el puente móvil (8767); `--web-port` permite cambiarlo.
 Los bloques `type="external"` declaran `external_model` explícito.
 
-El estado de keypad, LCD y PWM reside en modelos del emulador. La SPA recibe
-`HELLO` y snapshots `STATE` por WebSocket (hasta 30 Hz), en vez de interpretar
-cada `WRITE` en el navegador. Las escrituras MMIO se procesan inmediatamente por
-el modelo, y todas las entradas y consultas pasan por la cola del runner. Esto
-permite recarga, reconexión y paso atrás sin perder DDRAM/CGRAM ni mantener logs
-ilimitados de barrido. Las filas del teclado son activas en **alto**, en
-compatibilidad con `Keypad4x4` y el ejemplo de ola 33.
+Recargar la pestaña recupera el estado de LCD y PWM. Reiniciar la placa o
+recargar el firmware reinicia esos modelos. El teclado mantiene las teclas
+mientras alguna pestaña las sostenga. El paso atrás restaura las memorias LCD y
+las salidas PWM, mientras el teclado conserva los contactos actuales.
 
 El servidor sólo escucha en loopback, valida Host y Origin del propio puerto,
 no requiere PIN y aplica CSP. La TUI muestra la URL y la abre con Ctrl+W. El LCD
