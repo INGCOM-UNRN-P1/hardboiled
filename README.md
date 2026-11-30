@@ -816,7 +816,7 @@ hardboiled para mostrar que la pila, el `ra` y la traducción del `switch` no so
 | `hardboiled info` | muestra segmentos, símbolos y fuentes de un ELF |
 | `hardboiled validate` | valida un board.toml |
 | `hardboiled board` | crea o muestra placas (board.toml) |
-| `hardboiled runtime` | imprime las rutas del runtime (include, linker script, crt0) |
+| `hardboiled runtime` | imprime las rutas del `runtime` (include, linker script, crt0) |
 | `hardboiled gen-header` | genera hardboiled.h (o el linker script) para una placa |
 | `hardboiled config` | muestra o crea las preferencias del usuario |
 | `hardboiled doctor` | verifica Python, emulador, runtime, compilador y terminal |
