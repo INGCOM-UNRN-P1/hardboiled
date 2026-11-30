@@ -9,6 +9,10 @@ versiones según [SemVer](https://semver.org/lang/es/).
 
 ### Agregado
 
+- Sitio del manual en GitHub Pages (MkDocs Material): `scripts/build_docs.py` arma las
+  páginas desde `MANUAL.md` y `docs/`, y el workflow `pages.yml` lo verifica en los PR y lo
+  publica desde `main`.
+
 - Ola 39: `run --web` y `--web-port`, SPA local empaquetada de teclado 4x4, LCD
   HD44780 16x2 (DDRAM/CGRAM) y LED RGB con PWM. Modelos MMIO con snapshots,
   entradas por cola y sincronización WebSocket; apertura desde la TUI con Ctrl+W,
