@@ -1,5 +1,5 @@
 [board]
-name = "cyberdeck-adc"
+name = "hardline-adc"
 clock_hz = 1000000
 max_instructions = 500000000
 

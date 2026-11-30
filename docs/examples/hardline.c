@@ -1,4 +1,4 @@
-/* Lee los tres ejes enviados por Cyberdeck. Inspeccioná ejes[] en la TUI. */
+/* Lee los tres ejes enviados por Hardline. Inspeccioná ejes[] en la TUI. */
 #include "hardboiled.h"
 
 volatile unsigned int ejes[3];

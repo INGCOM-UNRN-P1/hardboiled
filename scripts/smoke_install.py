@@ -39,7 +39,7 @@ def run(command: list[str], env: dict[str, str], cwd: Path, *, expected_exit: in
 def check_documented_examples(exe: Path, python: Path, env: dict[str, str], work: Path) -> None:
     examples = work / "examples"
     examples.mkdir()
-    for name in ("cyberdeck", "panel_web"):
+    for name in ("hardline", "panel_web"):
         for suffix in (".c", ".toml"):
             shutil.copyfile(
                 ROOT / "docs" / "examples" / f"{name}{suffix}", examples / f"{name}{suffix}"
@@ -54,9 +54,9 @@ def check_documented_examples(exe: Path, python: Path, env: dict[str, str], work
         [
             str(exe),
             "run",
-            "cyberdeck.elf",
+            "hardline.elf",
             "--board",
-            "cyberdeck.toml",
+            "hardline.toml",
             "--headless",
             "--json",
             "--max-instructions",
