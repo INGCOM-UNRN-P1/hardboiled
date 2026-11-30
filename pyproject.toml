@@ -57,6 +57,9 @@ dev = [
     # Compila los fixtures de los tests (mismo paquete que el extra [zig]).
     "ziglang>=0.16.0",
 ]
+docs = [
+    "mkdocs-material>=9.8.2",
+]
 
 [tool.ruff]
 line-length = 100
