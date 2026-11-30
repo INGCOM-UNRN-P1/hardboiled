@@ -77,7 +77,7 @@ class RemoteBridge:
     def banner(self) -> str:
         uri = build_pairing_uri("hardboiled", self.advertise_host, self.port, self.pin)
         return (
-            f"Cyberdeck: {self.advertise_host}:{self.port}  PIN: {self.pin}\n{uri}\n"
+            f"Hardline: {self.advertise_host}:{self.port}  PIN: {self.pin}\n{uri}\n"
             + generate_qr_ascii(uri)
         )
 

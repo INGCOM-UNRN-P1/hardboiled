@@ -105,7 +105,7 @@ def add_run_options(parser: argparse.ArgumentParser) -> None:
         help="con --headless, respetar clock_hz de la placa (por defecto corre sin pausas)",
     )
     parser.add_argument(
-        "--remote", action="store_true", help="conectar sensores de cyberdeck por LAN"
+        "--remote", action="store_true", help="conectar sensores de hardline por LAN"
     )
     parser.add_argument("--remote-host", default="0.0.0.0", help="interfaz del puente móvil")
     parser.add_argument(

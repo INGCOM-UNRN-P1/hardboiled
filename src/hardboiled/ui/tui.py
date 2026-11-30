@@ -269,7 +269,7 @@ class HardboiledApp(App[None]):
             self.sub_title = f"Web: {self.web_url}"
             self.bind("ctrl+w", "web_panel", description="Web")
         if self.remote_banner:
-            self.bind("ctrl+k", "remote_pairing", description="Cyberdeck")
+            self.bind("ctrl+k", "remote_pairing", description="Hardline")
             self.call_after_refresh(self.action_remote_pairing)
 
     def action_web_panel(self) -> None:
