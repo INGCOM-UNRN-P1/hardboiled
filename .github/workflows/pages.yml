@@ -1,0 +1,65 @@
+name: Manual (GitHub Pages)
+
+# Construye el sitio del manual desde MANUAL.md y docs/. En los pull requests
+# sólo verifica que compile; en main además lo publica.
+on:
+  push:
+    branches: [main]
+    paths:
+      - MANUAL.md
+      - docs/**
+      - mkdocs.yml
+      - scripts/build_docs.py
+      - .github/workflows/pages.yml
+  pull_request:
+    paths:
+      - MANUAL.md
+      - docs/**
+      - mkdocs.yml
+      - scripts/build_docs.py
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Una sola publicación a la vez; no se cancela una que ya está en curso.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Construir el sitio
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NO_MKDOCS_2_WARNING: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --only-group docs
+      - run: uv run --no-sync python scripts/build_docs.py
+      - run: uv run --no-sync mkdocs build --strict
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/site
+
+  deploy:
+    name: Publicar en GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
