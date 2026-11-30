@@ -29,7 +29,8 @@ La prioridad es que el alumno pueda confiar en el binario que está ejecutando y
 **Implementado y verificado con pruebas automatizadas el 27 de noviembre de 2026.** El teclado conserva una pulsación durante reinicio, recarga de firmware o paso atrás mientras alguna pestaña la sostenga. Hardline admite varias conexiones autenticadas y baja la IRQ cuando se retira la última solicitud activa. [Panel web](docs/panel_web.md) · [Hardline](docs/hardline.md).
 
 - El escenario de Chromium con firmware real cubre reinicio, recarga y liberación tras recargar la pestaña. La prueba WebSocket de Hardline cubre dos clientes, pérdida de conexión por timeout y reconexión. La corrida local usó Playwright 1.64.1 con Chrome for Testing 156.0.8078.4, WebSockets 17.4 y Unicorn 2.1.4. [Prueba de navegador](tests/test_web_browser.py) · [Prueba de Hardline](tests/test_remote.py) · [CI](.github/workflows/ci.yml).
-- **Pendiente de verificación física:** emparejar Hardline en una red de aula, interrumpir y restablecer el Wi-Fi, comprobar que el firmware vuelve a recibir entradas y registrar las versiones de Android y de la app. Los teléfonos detectados por ADB requieren autorización en el dispositivo.
+- **Verificación física parcial del 30 de noviembre de 2026.** Se usó una tablet Lenovo TB-8505FS con Android 10 (API 29) y Hardline 0.1.0 (versionCode 1, APK debug). La app se emparejó por IP y PIN manuales a través de `adb reverse tcp:8767`. El ADC del emulador recibió los tres ejes y el firmware `hardline.c` corrió leyéndolos. La sesión siguió activa después de apagar y volver a encender el Wi-Fi, pero ese corte no afectó al enlace, que pasaba por USB.
+- **Pendiente:** repetir la prueba con la PC y el teléfono en la misma red de aula. En esta prueba la tablet estaba en otra subred Wi-Fi y no había ruta TCP hasta la PC. Falta comprobar la reconexión con reintentos tras el corte de Wi-Fi, la liberación de la IRQ por pérdida de pings y el emparejamiento por mDNS y QR. El segundo teléfono detectado por ADB (`HA2HAY3F`) sigue sin autorización.
 
 ### 4. Unificar la documentación de uso y validar la instalación de la entrega
 
@@ -55,7 +56,7 @@ La prioridad es que el alumno pueda confiar en el binario que está ejecutando y
 | Documentación e instalación | Incorporar el comportamiento acordado y verificar el artefacto en CI | 1–2 días |
 | Equivalencia del emulador | Completar antes de tocar los modos de ejecución | 2–4 días |
 
-La prueba de Hardline en el aula sigue pendiente de un teléfono autorizado. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
+La prueba de Hardline en el aula sigue pendiente de una red compartida entre la PC y el teléfono. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
 
 ## Verificación de esta revisión
 
