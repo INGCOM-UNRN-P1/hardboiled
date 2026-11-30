@@ -1,6 +1,6 @@
-# Sensores Android con Cyberdeck (ola 40)
+# Sensores Android con Hardline (ola 40)
 
-Cyberdeck convierte el acelerómetro del teléfono en tres entradas analógicas del
+Hardline convierte el acelerómetro del teléfono en tres entradas analógicas del
 emulador. Requiere Android 8+, una placa con ADC de al menos tres canales y una
 red local compartida. El PIN es obligatorio incluso desde loopback.
 
@@ -10,7 +10,7 @@ Desde el repositorio de hardboiled:
 
 ```sh
 uv sync --locked
-uv run hardboiled run docs/examples/cyberdeck.c --board docs/examples/cyberdeck.toml --remote
+uv run hardboiled run docs/examples/hardline.c --board docs/examples/hardline.toml --remote
 ```
 
 La TUI comienza detenida en `main`: presioná continuar para leer los canales.
@@ -20,8 +20,8 @@ tiene varias interfaces, agregá `--remote-advertise-host 192.168.1.45` con su I
 `--remote-host` selecciona la interfaz de escucha (por defecto `0.0.0.0`) y
 `--remote-port` el puerto (8767). `--remote` requiere la TUI.
 
-Instalá el APK de `cyberdeck/app/build/outputs/apk/debug/app-debug.apk` y abrí
-Cyberdeck. Elegí **Buscar en Wi-Fi** e ingresá el PIN, **Escanear QR**, o completá
+Instalá el APK de `hardline/app/build/outputs/apk/debug/app-debug.apk` y abrí
+Hardline. Elegí **Buscar en Wi-Fi** e ingresá el PIN, **Escanear QR**, o completá
 IP/puerto/PIN manualmente. El QR contiene `bridge://pair?v=1.3&host=…&port=…&service=hardboiled&pin=…`.
 El PIN se transmite en el handshake JSON; no queda en la URL WebSocket ni se guarda.
 El escáner usa Google Code Scanner (ML Kit), que requiere Google Play Services.
@@ -47,7 +47,7 @@ La conexión manual y mDNS funcionan sin ese componente.
 
 ## Contrato de red implementado
 
-WebSocket `/ws`, envoltura JSON 1.3 de `cyberdeck/android-spec.md`:
+WebSocket `/ws`, envoltura JSON 1.3 de `hardline/android-spec.md`:
 `PAIR_REQUEST` → `PAIRING_SUCCESS` → `GET_CAPABILITIES` → `CAPABILITIES_LIST`.
 El manifiesto declara `service=hardboiled`, ADC (`device`, `vref_mv`, canales,
 frecuencias), botones e IRQ disponibles. Acciones:

@@ -4,7 +4,7 @@ Revisión del 26 de noviembre de 2026 sobre `4081523` (`1.1.0` más cambios sin 
 
 ## Diagnóstico
 
-Hardboiled ya cubre el ciclo de un trabajo práctico de sistemas embebidos. Compila C para RISC-V, depura con DWARF, simula MMIO e interrupciones y evalúa firmware por ciclos. La separación entre `Machine`, el runner y las interfaces permite que la TUI, el panel web y Cyberdeck compartan la misma máquina y su reloj. El proyecto cuenta con tutoriales, ejemplos de firmware y CI multiplataforma, con trabajos dedicados a Chromium y a la instalación como `uv tool`.
+Hardboiled ya cubre el ciclo de un trabajo práctico de sistemas embebidos. Compila C para RISC-V, depura con DWARF, simula MMIO e interrupciones y evalúa firmware por ciclos. La separación entre `Machine`, el runner y las interfaces permite que la TUI, el panel web y Hardline compartan la misma máquina y su reloj. El proyecto cuenta con tutoriales, ejemplos de firmware y CI multiplataforma, con trabajos dedicados a Chromium y a la instalación como `uv tool`.
 
 La prioridad es que el alumno pueda confiar en el binario que está ejecutando y recuperar una sesión después de un error. Después conviene afianzar las prácticas con periféricos interactivos y documentar los contratos que ya usa la cátedra. [Arquitectura](README.md#arquitectura) · [CI](.github/workflows/ci.yml) · [Cambios sin publicar](CHANGELOG.md#sin-publicar).
 
@@ -24,18 +24,18 @@ La prioridad es que el alumno pueda confiar en el binario que está ejecutando y
 
 ## P1 · Preparar las prácticas y la próxima entrega
 
-### 3. Probar la recuperación del panel web y de Cyberdeck
+### 3. Probar la recuperación del panel web y de Hardline
 
-**Implementado y verificado con pruebas automatizadas el 27 de noviembre de 2026.** El teclado conserva una pulsación durante reinicio, recarga de firmware o paso atrás mientras alguna pestaña la sostenga. Cyberdeck admite varias conexiones autenticadas y baja la IRQ cuando se retira la última solicitud activa. [Panel web](docs/panel_web.md) · [Cyberdeck](docs/cyberdeck.md).
+**Implementado y verificado con pruebas automatizadas el 27 de noviembre de 2026.** El teclado conserva una pulsación durante reinicio, recarga de firmware o paso atrás mientras alguna pestaña la sostenga. Hardline admite varias conexiones autenticadas y baja la IRQ cuando se retira la última solicitud activa. [Panel web](docs/panel_web.md) · [Hardline](docs/hardline.md).
 
-- El escenario de Chromium con firmware real cubre reinicio, recarga y liberación tras recargar la pestaña. La prueba WebSocket de Cyberdeck cubre dos clientes, pérdida de conexión por timeout y reconexión. La corrida local usó Playwright 1.64.1 con Chrome for Testing 156.0.8078.4, WebSockets 17.4 y Unicorn 2.1.4. [Prueba de navegador](tests/test_web_browser.py) · [Prueba de Cyberdeck](tests/test_remote.py) · [CI](.github/workflows/ci.yml).
-- **Pendiente de verificación física:** emparejar Cyberdeck en una red de aula, interrumpir y restablecer el Wi-Fi, comprobar que el firmware vuelve a recibir entradas y registrar las versiones de Android y de la app. Los teléfonos detectados por ADB requieren autorización en el dispositivo.
+- El escenario de Chromium con firmware real cubre reinicio, recarga y liberación tras recargar la pestaña. La prueba WebSocket de Hardline cubre dos clientes, pérdida de conexión por timeout y reconexión. La corrida local usó Playwright 1.64.1 con Chrome for Testing 156.0.8078.4, WebSockets 17.4 y Unicorn 2.1.4. [Prueba de navegador](tests/test_web_browser.py) · [Prueba de Hardline](tests/test_remote.py) · [CI](.github/workflows/ci.yml).
+- **Pendiente de verificación física:** emparejar Hardline en una red de aula, interrumpir y restablecer el Wi-Fi, comprobar que el firmware vuelve a recibir entradas y registrar las versiones de Android y de la app. Los teléfonos detectados por ADB requieren autorización en el dispositivo.
 
 ### 4. Unificar la documentación de uso y validar la instalación de la entrega
 
-**Implementado el 27 de noviembre de 2026.** `MANUAL.md` es la referencia de uso. El índice de la ubicación anterior conserva los enlaces a las secciones. Las especificaciones describen los contratos vigentes del panel y Cyberdeck y marcan el IPC genérico como propuesta. [Manual](MANUAL.md) · [Índice anterior](docs/manual_de_uso.md) · [Panel](specs/02_aplicacion_web.md) · [Cyberdeck](specs/03_aplicacion_android.md) · [IPC genérico](specs/01_protocolo_perifericos_externos.md).
+**Implementado el 27 de noviembre de 2026.** `MANUAL.md` es la referencia de uso. El índice de la ubicación anterior conserva los enlaces a las secciones. Las especificaciones describen los contratos vigentes del panel y Hardline y marcan el IPC genérico como propuesta. [Manual](MANUAL.md) · [Índice anterior](docs/manual_de_uso.md) · [Panel](specs/02_aplicacion_web.md) · [Hardline](specs/03_aplicacion_android.md) · [IPC genérico](specs/01_protocolo_perifericos_externos.md).
 
-- `websockets` es una dependencia directa. El smoke test valida y compila los ejemplos de las dos guías, ejecuta el firmware de Cyberdeck con una cuota de instrucciones y verifica que el panel instalado sirve sus tres recursos y publica el saludo del LCD por WebSocket. Release prueba el mismo wheel que sube como artefacto. La prueba completa de instalación pasó en Linux. [Metadatos](pyproject.toml) · [Smoke test](scripts/smoke_install.py) · [Workflow de release](.github/workflows/release.yml).
+- `websockets` es una dependencia directa. El smoke test valida y compila los ejemplos de las dos guías, ejecuta el firmware de Hardline con una cuota de instrucciones y verifica que el panel instalado sirve sus tres recursos y publica el saludo del LCD por WebSocket. Release prueba el mismo wheel que sube como artefacto. La prueba completa de instalación pasó en Linux. [Metadatos](pyproject.toml) · [Smoke test](scripts/smoke_install.py) · [Workflow de release](.github/workflows/release.yml).
 
 ## P2 · Proteger la equivalencia del emulador antes de ampliarlo
 
@@ -55,7 +55,7 @@ La prioridad es que el alumno pueda confiar en el binario que está ejecutando y
 | Documentación e instalación | Incorporar el comportamiento acordado y verificar el artefacto en CI | 1–2 días |
 | Equivalencia del emulador | Completar antes de tocar los modos de ejecución | 2–4 días |
 
-La prueba de Cyberdeck en el aula sigue pendiente de un teléfono autorizado. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
+La prueba de Hardline en el aula sigue pendiente de un teléfono autorizado. Los periféricos nuevos y el IPC genérico quedan en el backlog hasta que haya una práctica concreta que justifique su incorporación. [Backlog histórico](qol.md).
 
 ## Verificación de esta revisión
 

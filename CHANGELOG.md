@@ -16,7 +16,7 @@ versiones según [SemVer](https://semver.org/lang/es/).
 
 - Ola 42: en la vista de la pila, cada puntero local dice a qué apunta: otra variable de
   la pila (`p → v[2]`), una global (`f → triangulo`), una función o `NULL`.
-- Ola 40: puente `run --remote` para Cyberdeck, PIN obligatorio, tokens efímeros,
+- Ola 40: puente `run --remote` para Hardline, PIN obligatorio, tokens efímeros,
   mDNS y QR compartidos con cast-tools-common. Muestras de tres ejes al ADC por
   cola del motor, pulsadores y pulso de IRQ externo; guía y práctica reproducible.
 
@@ -31,7 +31,7 @@ versiones según [SemVer](https://semver.org/lang/es/).
   RV32IMC. Los ciclos y el perfil ya no incluyen mitades de instrucciones.
 - El panel web conserva las teclas sostenidas al reiniciar la placa, recargar el
   firmware o retroceder. Cerrar una pestaña libera sus contactos.
-- Cyberdeck libera la IRQ al retirarse la última conexión que la solicitó. La
+- Hardline libera la IRQ al retirarse la última conexión que la solicitó. La
   liberación se encola incluso cuando el motor está ocupado.
 - La TUI abre sesiones con archivos de breakpoints dañados, avisa si descarta
   entradas y conserva las válidas. El guardado reemplaza el archivo de forma

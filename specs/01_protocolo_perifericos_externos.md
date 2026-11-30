@@ -12,7 +12,7 @@
 
 Hardboiled ya admite periféricos con registros sombra y estímulos por ciclo
 (`external_write` y `external_irq` en guiones TOML). El
-[panel web](../docs/panel_web.md) y [Cyberdeck](../docs/cyberdeck.md) usan sus
+[panel web](../docs/panel_web.md) y [Hardline](../docs/hardline.md) usan sus
 propios protocolos WebSocket. Las secciones 3 a 5 describen el diseño propuesto
 para conectar procesos externos genéricos.
 

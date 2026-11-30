@@ -7,16 +7,16 @@
 
 ---
 
-## 1. Decisión de Arquitectura: Módulo de Cyberdeck vs. App Propia
+## 1. Decisión de Arquitectura: Módulo de Hardline vs. App Propia
 
-### Decisión Adoptada: Módulo de Cyberdeck
-Se resuelve integrar el soporte de periféricos remotos y sensores de `hardboiled` como un **módulo dedicado dentro de la aplicación Android `cyberdeck`**, en lugar de crear una aplicación móvil independiente y fragmentada.
+### Decisión Adoptada: Módulo de Hardline
+Se resuelve integrar el soporte de periféricos remotos y sensores de `hardboiled` como un **módulo dedicado dentro de la aplicación Android `hardline`**, en lugar de crear una aplicación móvil independiente y fragmentada.
 
 ### Justificación Técnica y Operativa:
-1. **Infraestructura Unificada de Red y Descubrimiento:** `cyberdeck` reutiliza descubrimiento mDNS/DNS-SD (`_bridge-remote._tcp.local.`), escaneo QR con Google Code Scanner y reconexión exponencial sobre WebSocket.
+1. **Infraestructura Unificada de Red y Descubrimiento:** `hardline` reutiliza descubrimiento mDNS/DNS-SD (`_bridge-remote._tcp.local.`), escaneo QR con Google Code Scanner y reconexión exponencial sobre WebSocket.
 2. **Seguridad y Criterio de Cátedra:** Reutiliza de forma directa el esquema de autenticación por PIN efímero de 6 dígitos y limitación de tasa de intentos fallidos estandarizado en `cast-tools-common`.
 3. **Mantenibilidad y Distribución en el Aula:** Los estudiantes y docentes mantienen instalada una única aplicación APK en sus dispositivos móviles Android para interactuar con todas las herramientas de aula del ecosistema (`meet-tools`, `slide-tools` y el laboratorio bare-metal de `hardboiled`).
-4. **Arquitectura Orientada a Capacidades (*Capability-Driven UI*):** La arquitectura de `cyberdeck` (ver especificación de Android en `cyberdeck/android-spec.md`) negocia dinámicamente un manifiesto de capacidades al conectar. Cuando se conecta a una sesión de `hardboiled`, activa la vista de hardware virtual.
+4. **Arquitectura Orientada a Capacidades (*Capability-Driven UI*):** La arquitectura de `hardline` (ver especificación de Android en `hardline/android-spec.md`) negocia dinámicamente un manifiesto de capacidades al conectar. Cuando se conecta a una sesión de `hardboiled`, activa la vista de hardware virtual.
 
 ---
 
@@ -27,7 +27,7 @@ Para vincular el teléfono del estudiante con la instancia de `hardboiled` que c
 ```
 ┌─────────────────────────┐                 ┌──────────────────────────┐
 │  Estudiante / Teléfono  │                 │    Laptop / hardboiled   │
-│       (cyberdeck)       │                 │      (Bridge Server)     │
+│       (hardline)        │                 │      (Bridge Server)     │
 └────────────┬────────────┘                 └────────────┬─────────────┘
              │                                           │
              │        1. Inicia emulador con --remote    │
@@ -48,7 +48,7 @@ Para vincular el teléfono del estudiante con la instancia de `hardboiled` que c
 ```
 
 1. **Descubrimiento Automático:** La app detecta `_bridge-remote._tcp.local.` y filtra por TXT `service=hardboiled`.
-2. **Emparejamiento Rápido con QR:** Si la red del aula bloquea multicast/mDNS, el estudiante presiona "Escanear QR" en `cyberdeck` y apunta a la terminal donde `hardboiled` imprime el código QR ASCII (generado con `cast-tools-common.discovery.generate_qr_ascii`).
+2. **Emparejamiento Rápido con QR:** Si la red del aula bloquea multicast/mDNS, el estudiante presiona "Escanear QR" en `hardline` y apunta a la terminal donde `hardboiled` imprime el código QR ASCII (generado con `cast-tools-common.discovery.generate_qr_ascii`).
 3. **Autenticación con PIN:** La app abre `ws://IP:8767/ws` y envía el PIN dentro de `PAIR_REQUEST`. En una reconexión puede enviar el token emitido por `PAIRING_SUCCESS`.
 
 ---
@@ -87,7 +87,7 @@ La aplicación móvil expone los componentes de hardware del smartphone como per
 
 ## 5. Implementación de ola 40
 
-Ver [guía operativa y contrato efectivo](../docs/cyberdeck.md) y
-[cliente Cyberdeck](../../cyberdeck/README.md). La guía incluye el QR completo,
+Ver [guía operativa y contrato efectivo](../docs/hardline.md) y
+[cliente Hardline](../../hardline/README.md). La guía incluye el QR completo,
 la configuración de placa y el ejemplo de firmware. El puente aplica los
 comandos en la cola del motor.

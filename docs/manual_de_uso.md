@@ -24,5 +24,5 @@ enlaces a las secciones de la ubicación anterior.
 - <a name="8-tutoriales-y-ejemplos-integrados"></a>[8. Tutoriales y Ejemplos Integrados](../MANUAL.md#8-tutoriales-y-ejemplos-integrados)
   - <a name="tutorial-interactivo"></a>[Tutorial Interactivo](../MANUAL.md#tutorial-interactivo)
   - <a name="galería-de-ejemplos"></a>[Galería de Ejemplos](../MANUAL.md#galería-de-ejemplos)
-  - <a name="panel-web-y-cyberdeck"></a>[Panel web y Cyberdeck](../MANUAL.md#panel-web-y-cyberdeck)
+  - <a name="panel-web-y-hardline"></a>[Panel web y Hardline](../MANUAL.md#panel-web-y-hardline)
 - <a name="9-configuración-del-hardware-boardtoml"></a>[9. Configuración del Hardware (`board.toml`)](../MANUAL.md#9-configuración-del-hardware-boardtoml)

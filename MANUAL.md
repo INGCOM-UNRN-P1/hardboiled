@@ -497,11 +497,11 @@ Ejemplos: `hola`, `leds`, `switches`, `botones`, `display`, `eco`, `interrupcion
 (catálogo de trampas elegidas con los switches) y `demo`. `hardboiled demo` es además una buena prueba
 de humo después de instalar.
 
-### Panel web y Cyberdeck
+### Panel web y Hardline
 
 - El [panel web](docs/panel_web.md) abre un teclado, un LCD y un LED RGB en el navegador local.
   Se activa con `--web` y la TUI abre la página con **Ctrl+W**. Usa el puerto `8768` por defecto.
-- [Cyberdeck](docs/cyberdeck.md) conecta el acelerómetro y los controles de un teléfono por la red del
+- [Hardline](docs/hardline.md) conecta el acelerómetro y los controles de un teléfono por la red del
   aula. Se activa con `--remote` y la TUI muestra el PIN y QR con **Ctrl+K**. Usa el puerto `8767`
   por defecto.
 
