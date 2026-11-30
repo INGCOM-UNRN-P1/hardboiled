@@ -1,0 +1,59 @@
+# Sitio de documentación publicado en GitHub Pages.
+# Las fuentes se generan con `scripts/build_docs.py` a partir de MANUAL.md y docs/.
+site_name: hardboiled
+site_description: Emulador pedagógico RV32I bare-metal con depurador de código C
+site_url: https://ingcom-unrn-p1.github.io/hardboiled/
+repo_url: https://github.com/INGCOM-UNRN-P1/hardboiled
+repo_name: INGCOM-UNRN-P1/hardboiled
+edit_uri: ""
+docs_dir: build/docs-src
+site_dir: build/site
+
+nav:
+  - Manual: index.md
+  - Guías:
+      - Panel web: panel_web.md
+      - Hardline: hardline.md
+  - Rendimiento: rendimiento.md
+
+theme:
+  name: material
+  language: es
+  # Sin Google Fonts: el sitio no hace pedidos a terceros.
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Modo oscuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Modo claro
+  features:
+    - navigation.sections
+    - navigation.top
+    - toc.follow
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  # Anclas con el mismo formato que GitHub (conserva acentos), para que los
+  # enlaces internos de MANUAL.md funcionen igual en el repositorio y en el sitio.
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+validation:
+  links:
+    anchors: warn
